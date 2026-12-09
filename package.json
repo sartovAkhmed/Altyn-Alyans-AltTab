@@ -1,0 +1,6 @@
+{
+  "name": "altyn-vahta-deploy",
+  "private": true,
+  "description": "Корень для развёртывания на Vercel; само приложение — в папке app",
+  "engines": { "node": "24.x" }
+}

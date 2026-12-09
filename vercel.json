@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd app && npm install",
+  "buildCommand": "cd app && npm run build",
+  "outputDirectory": "app/client/dist",
+  "functions": {
+    "api/index.mjs": { "includeFiles": "materials/**", "maxDuration": 30 }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/concept", "destination": "/concept/index.html" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

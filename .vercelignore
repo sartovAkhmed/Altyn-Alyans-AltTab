@@ -1,0 +1,13 @@
+app/node_modules
+app/client/dist
+app/data
+mobile-handoff
+rodin
+*.zip
+.claude
+/Брендбук*.pdf
+/Диза*-система*
+*.db
+*.db-shm
+*.db-wal
+Запустить.cmd

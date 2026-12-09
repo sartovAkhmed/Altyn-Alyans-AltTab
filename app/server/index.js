@@ -45,9 +45,22 @@ app.post('/api/login', wrap((req) => {
   if (!user) throw new HttpError(401, 'Неверный логин или PIN');
   return startSession(user);
 }));
+// На Vercel запросы обслуживают разные экземпляры функции со своей копией базы,
+// поэтому там сессия — подписанный токен (данные пользователя + HMAC), а не запись в базе.
+if (process.env.VERCEL) {
+  const KEY = process.env.SESSION_SECRET || 'altyn-demo-vercel';
+  const sign = (s) => crypto.createHmac('sha256', KEY).update(s).digest('base64url');
+  sessions.set = () => {};
+  sessions.get = (t) => {
+    const [body, sig] = String(t || '').split('.');
+    if (!body || !sig || sign(body) !== sig) return null;
+    try { return JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); } catch { return null; }
+  };
+  sessions.make = (u) => { const body = Buffer.from(JSON.stringify(u)).toString('base64url'); return body + '.' + sign(body); };
+}
 function startSession(user) {
-  const token = crypto.randomBytes(24).toString('hex');
   const u = { login: user.login, role: user.role, name: user.name, tab: user.tab };
+  const token = sessions.make ? sessions.make(u) : crypto.randomBytes(24).toString('hex');
   sessions.set(token, u);
   return { token, user: u };
 }
@@ -437,5 +450,9 @@ if (fs.existsSync(dist)) {
   app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
-const PORT = process.env.PORT || 8080;
-app.listen(PORT, '0.0.0.0', () => console.log(`Платформа вахтовых лагерей: http://localhost:${PORT}`));
+// На Vercel сервер работает как функция (api/index.mjs), порт не слушаем
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 8080;
+  app.listen(PORT, '0.0.0.0', () => console.log(`Платформа вахтовых лагерей: http://localhost:${PORT}`));
+}
+export default app;

@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = path.join(__dirname, '..', 'data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-export const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'camps.db');
+// На Vercel файловая система только для чтения, кроме /tmp: база создаётся там заново при холодном старте
+export const DB_PATH = process.env.DB_PATH || (process.env.VERCEL ? '/tmp/camps.db' : path.join(DATA_DIR, 'camps.db'));
+if (!process.env.DB_PATH && !process.env.VERCEL) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);

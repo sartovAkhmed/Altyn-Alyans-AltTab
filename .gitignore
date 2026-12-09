@@ -9,3 +9,5 @@ app/data/
 *.db-shm
 *.db-wal
 .env
+
+.vercel
