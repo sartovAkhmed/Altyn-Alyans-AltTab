@@ -1,0 +1,11 @@
+# Внутренние документы компании — не публикуются (нужные компоненты скопированы в app/client/src/ds)
+/Брендбук Альянс Алтын.pdf
+/Диза*-система*/
+/.claude/
+node_modules/
+app/client/dist/
+app/data/
+*.db
+*.db-shm
+*.db-wal
+.env

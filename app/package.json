@@ -1,0 +1,27 @@
+{
+  "name": "vahta-camps",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Цифровая платформа управления вахтовыми лагерями — Альянс Алтын (прототип)",
+  "type": "module",
+  "scripts": {
+    "seed": "node server/seed.js",
+    "start": "node server/index.js",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite --config client/vite.config.js",
+    "build": "vite build --config client/vite.config.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^4.22.3",
+    "multer": "^1.4.4"
+  },
+  "devDependencies": {
+    "@fontsource/lato": "^5.3.1",
+    "@vitejs/plugin-react": "^4.7.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.6",
+    "vite": "^6.4.6"
+  }
+}
