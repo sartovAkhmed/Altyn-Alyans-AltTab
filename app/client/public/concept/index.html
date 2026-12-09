@@ -99,6 +99,18 @@
   .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
   .phones figure img { border-radius: 28px; border: 8px solid #000; aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
 
+  /* 3D-комната */
+  .room3d { display: grid; grid-template-columns: minmax(0, 1fr) 340px; border: 1px solid var(--line); border-radius: 24px; overflow: hidden; background: #fff; }
+  .room3d canvas { width: 100%; height: 520px; display: block; cursor: grab; touch-action: none; background: radial-gradient(60% 55% at 50% 60%, #F4F4F4 0%, #fff 70%); }
+  .room3d aside { border-left: 1px solid var(--line); padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+  .room3d .places { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .room3d .places button { appearance: none; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .room3d .places button:hover { border-color: #222; }
+  .st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; text-transform: uppercase; }
+  .st::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+  .room3d .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  @media (max-width: 900px) { .room3d { grid-template-columns: 1fr; } .room3d canvas { height: 380px; } .room3d aside { border-left: 0; border-top: 1px solid var(--line); } }
+
   .score td:last-child { font-family: var(--font-number); white-space: nowrap; text-align: right; }
 
   footer { margin-top: 120px; background: #000; color: #fff; border-radius: 60px 60px 0 0; padding: 56px 0; }
@@ -241,6 +253,29 @@
       <div class="step"><b>3</b><h4>Своя койка</h4><p>Сотрудник ложится на закреплённую за его парой койку: сменщик в это время дома.</p></div>
       <div class="step"><b>4</b><h4>Подбор</h4><p>Новичкам и гостям алгоритм подбирает койку: фильтр по правилам, затем баллы. За новичком койка закрепляется.</p></div>
       <div class="step alarm"><b>5</b><h4>Нехватка мест</h4><p>Нет койки без нарушений — человек уходит в очередь коменданта с понятной причиной.</p></div>
+    </div>
+
+    <div class="sub"><span class="caps">Комната в 3D</span><span class="line"></span><span class="x"></span><span class="line"></span><span class="x"></span></div>
+    <div class="room3d">
+      <canvas id="room3d" aria-label="3D-модель комнаты вахтового общежития"></canvas>
+      <aside>
+        <div id="room3d-info">
+          <span class="caps" style="color:var(--fg-secondary)">Комната П1-214 · 4 места · дневная смена</span>
+          <h3 style="margin:12px 0 4px">Нажмите на койку</h3>
+          <p class="muted" style="margin:0">Цвет одеяла — статус места, как на шахматке. Комнату можно вращать мышью или пальцем, колесо меняет масштаб.</p>
+        </div>
+        <div class="places">
+          <button data-place="1"><span class="st" style="--c:#5B6B7C"></span>Место 1</button>
+          <button data-place="2"><span class="st" style="--c:#5B6B7C"></span>Место 2</button>
+          <button data-place="3"><span class="st" style="--c:#00948D"></span>Место 3</button>
+          <button data-place="4"><span class="st" style="--c:#FCB018"></span>Место 4</button>
+        </div>
+        <div class="legend">
+          <span class="st" style="--c:#5B6B7C">Занято</span><span class="st" style="--c:#00948D">Свободно</span>
+          <span class="st" style="--c:#FCB018">Закреплено за сменщиком</span><span class="st" style="--c:#E22D00">Ремонт</span>
+        </div>
+        <p class="muted" style="font-size:13px;margin-top:auto">Модель строится в браузере без интернета и сторонних библиотек. Данные условные.</p>
+      </aside>
     </div>
 
     <div class="sub"><span class="caps">Правила из Приложения 2</span><span class="line"></span><span class="x"></span><span class="line"></span><span class="x"></span></div>
@@ -418,5 +453,6 @@
     <span class="caps" style="color: var(--fg-tertiary)">Прототип: откройте адрес сервера лагеря в браузере · Концепция: /concept/</span>
   </div>
 </footer>
+<script src="room3d.js"></script>
 </body>
 </html>
