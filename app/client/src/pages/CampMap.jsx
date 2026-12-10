@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api, qs, ru, CAMPS } from '../api.js';
 import { useApi, Loading, ErrorBox, Drawer, useToast, Icon } from '../ui.jsx';
 import { AdminPage, Btn, Callout, Panel, Pill, Segments } from '../admin.jsx';
@@ -16,8 +17,11 @@ const shortName = (n) => { const p = (n || '').split(/\s+/).filter(Boolean); ret
 const roomShift = (r) => r.beds.find((b) => b.kind === 'employee')?.shift;
 
 export default function CampMap() {
-  const [camp, setCamp] = useState(CAMPS[0]);
-  const [date, setDate] = useState(null);
+  // Переход из календаря: /map?camp=…&date=…&bed=… открывает кровать на нужную дату
+  const [params, setParams] = useSearchParams();
+  const [camp, setCamp] = useState(CAMPS.includes(params.get('camp')) ? params.get('camp') : CAMPS[0]);
+  const [date, setDate] = useState(params.get('date'));
+  const wantBed = useRef(params.get('bed'));
   const [building, setBuilding] = useState(null);
   const [filter, setFilter] = useState('все');
   const [q, setQ] = useState('');
@@ -27,7 +31,18 @@ export default function CampMap() {
   const today = useApi('/today').data?.today;
 
   const buildings = useMemo(() => [...new Set((data?.rooms || []).map((r) => r.building))], [data]);
-  useEffect(() => { setBuilding(null); setFilter('все'); }, [camp]);
+  const firstCamp = useRef(true);
+  useEffect(() => { if (firstCamp.current) { firstCamp.current = false; return; } setBuilding(null); setFilter('все'); }, [camp]);
+  useEffect(() => {
+    if (!data || !wantBed.current) return;
+    const room = data.rooms.find((r) => r.beds.some((b) => b.id === wantBed.current));
+    const bed = room?.beds.find((b) => b.id === wantBed.current);
+    wantBed.current = null;
+    if (!room) return;
+    setBuilding(room.building);
+    setSel({ ...bed, roomInfo: room });
+    setParams({}, { replace: true });
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const ql = q.trim().toLowerCase();
   const match = (b) => ql.length > 1 && ((b.name || '').toLowerCase().includes(ql) || (b.person || '').includes(ql) || b.id.toLowerCase().includes(ql));
 

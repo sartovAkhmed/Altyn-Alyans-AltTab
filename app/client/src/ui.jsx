@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { Button, Cross } from './ds/index.js';
 
@@ -113,10 +113,16 @@ export const useToast = () => useContext(ToastCtx);
 // Загрузка данных с повторным запросом
 export function useApi(path, deps = []) {
   const [state, setState] = useState({ data: null, error: null, loading: true });
+  const seq = useRef(0);
   const load = useCallback(() => {
     if (!path) return;
+    const my = ++seq.current;
     setState((s) => ({ ...s, loading: true }));
-    api(path).then((data) => setState({ data, error: null, loading: false }), (error) => setState({ data: null, error, loading: false }));
+    // Ответ на устаревший запрос не затирает свежие данные; при ошибке прежние данные остаются на экране
+    api(path).then(
+      (data) => { if (my === seq.current) setState({ data, error: null, loading: false }); },
+      (error) => { if (my === seq.current) setState((s) => ({ data: s.data, error: s.data ? null : error, loading: false })); },
+    );
   }, [path]);
   useEffect(load, [load, ...deps]);
   return { ...state, reload: load };

@@ -182,3 +182,46 @@
 .wk-toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(488px, calc(100% - 32px)); z-index: 90;
   background: #262626; color: #FFFFFF; padding: 16px 18px; border-radius: 12px; font-size: 17px; font-weight: 500; }
 .wk-toast.err { background: var(--corp-avariya); }
+
+/* ---------- Связка и мелочи ---------- */
+.wk-day { position: relative; transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease; }
+.wk-day__dot { position: absolute; bottom: 9px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--ok); }
+.wk-day.on .wk-day__dot { background: var(--corp-yellow); }
+.wk-open { appearance: none; flex: none; width: 44px; height: 44px; border-radius: 12px; border: 0; background: var(--elev); color: var(--tx); display: grid; place-items: center; cursor: pointer; }
+.wk-body .toast { bottom: calc(96px + env(safe-area-inset-bottom)); border-radius: 12px; font-size: 17px; font-weight: 500; animation: wk-toast 260ms cubic-bezier(.2,.8,.2,1) both; }
+
+/* ---------- Анимации ---------- */
+@keyframes wk-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes wk-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wk-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes wk-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.06); } 100% { transform: none; opacity: 1; } }
+@keyframes wk-toast { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes wk-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.wk-page > * { animation: wk-in 380ms cubic-bezier(.2,.8,.2,1) both; }
+.wk-page > *:nth-child(2) { animation-delay: 40ms; } .wk-page > *:nth-child(3) { animation-delay: 80ms; }
+.wk-page > *:nth-child(4) { animation-delay: 120ms; } .wk-page > *:nth-child(5) { animation-delay: 160ms; }
+.wk-page > *:nth-child(6) { animation-delay: 200ms; } .wk-page > *:nth-child(n+7) { animation-delay: 240ms; }
+.wk-rise { animation: wk-in 380ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(min(var(--i, 0), 8) * 50ms + 120ms) !important; }
+.wk-days .wk-day { animation: wk-in 320ms cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(min(var(--i, 0), 8) * 30ms); }
+.wk-day:active, .wk-chip:active, .wk-open:active { transform: scale(.96); }
+.wk-btn { transition: transform 120ms ease, background 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease; }
+.wk-btn:not(:disabled):active { transform: scale(.98); }
+.wk-chip { transition: background 180ms ease, color 180ms ease, transform 120ms ease; }
+.wk-panel { transition: box-shadow 240ms ease, opacity 240ms ease; }
+.wk-load > span { transform-origin: left; animation: wk-bar 700ms cubic-bezier(.2,.8,.2,1) both 200ms; transition: width 400ms ease; }
+.wk-booked { animation: wk-in 300ms cubic-bezier(.2,.8,.2,1) both; }
+.wk-booked svg { animation: wk-pop 420ms cubic-bezier(.2,.8,.2,1) both 80ms; }
+.wk-pass__qr svg { animation: wk-fade 500ms ease both 150ms; }
+.wk-page > .wk-sheet-wrap, .wk-sheet-wrap { animation: wk-fade 200ms ease both; animation-delay: 0ms; }
+.wk-sheet { animation: wk-sheet 320ms cubic-bezier(.2,.8,.2,1) both; }
+.wk-nav .ind { transition: background 220ms ease, transform 220ms cubic-bezier(.2,.8,.2,1); }
+.wk-nav button.on .ind { animation: wk-pop 320ms cubic-bezier(.2,.8,.2,1) both; }
+.wk-switch i, .wk-switch i::after { transition: background 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1); }
+.wk-choice button { transition: background 180ms ease, color 180ms ease, border-color 180ms ease; }
+.wk { transition: background 300ms ease, color 300ms ease; }
+.wk-app { transition: background 300ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wk *, .wk *::before, .wk *::after, .wk-body .toast { animation: none !important; transition: none !important; }
+}

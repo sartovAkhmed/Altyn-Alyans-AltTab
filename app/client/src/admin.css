@@ -260,3 +260,27 @@
   font: inherit; font-size: 14px; cursor: pointer; }
 .ad-mark.norma.on { background: var(--corp-norma); border-color: var(--corp-norma); color: var(--corp-white); }
 .ad-mark.avariya.on { background: var(--corp-avariya); border-color: var(--corp-avariya); color: var(--corp-white); }
+
+/* ---------- Анимации кабинета коменданта ---------- */
+@keyframes ad-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ad-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ad-slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ad-page > * { animation: ad-in 360ms cubic-bezier(.2,.8,.2,1) both; }
+.ad-page > *:nth-child(2) { animation-delay: 50ms; } .ad-page > *:nth-child(3) { animation-delay: 100ms; }
+.ad-page > *:nth-child(4) { animation-delay: 150ms; } .ad-page > *:nth-child(n+5) { animation-delay: 200ms; }
+.ad-kpi { animation: ad-in 360ms cubic-bezier(.2,.8,.2,1) both; }
+.ad-kpi:nth-child(2) { animation-delay: 40ms; } .ad-kpi:nth-child(3) { animation-delay: 80ms; } .ad-kpi:nth-child(4) { animation-delay: 120ms; } .ad-kpi:nth-child(5) { animation-delay: 160ms; }
+.ad-nav a { transition: background 180ms ease, color 180ms ease; }
+.ad-btn { transition: transform 120ms ease, background 180ms ease, color 180ms ease, border-color 180ms ease; }
+.ad-btn:not(:disabled):active { transform: scale(.98); }
+.ad-seg button, .ad-slot, .ad-mark, .ad-room, .ad-bedline { transition: background 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease; }
+.ad-slot:active { transform: scale(.99); }
+.ad-meter > * { transform-origin: left; animation: wk-bar 700ms cubic-bezier(.2,.8,.2,1) both 150ms; }
+@keyframes wk-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.drawer-wrap { animation: ad-fade 200ms ease both; }
+.drawer { animation: ad-slide 300ms cubic-bezier(.2,.8,.2,1) both; }
+.toast { animation: ad-toast 260ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes ad-toast { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ad-shell *, .drawer, .drawer-wrap, .toast { animation: none !important; transition: none !important; }
+}

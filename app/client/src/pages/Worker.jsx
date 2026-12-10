@@ -28,7 +28,8 @@ const WEEKDAYS = ['воскресенье', 'понедельник', 'втор�
 const dayMonth = (d) => `${+d.slice(8)} ${MONTHS[d.slice(5, 7) - 1]}`;
 const shortDate = (d) => `${d.slice(8)}.${d.slice(5, 7)}`;
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-const nowHM = () => new Date().toTimeString().slice(0, 5);
+// Время лагеря (Джеруй, UTC+6), как на сервере
+const nowHM = () => new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Bishkek', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 const kindIcon = (o) => (/футбол|волейбол|мяч/i.test(o) ? 'ball' : 'sport');
 // Удобно для смены: занятие не пересекается с рабочими часами (дневная 08–20, ночная 20–08)
 const fitsShift = (s, shift) => (shift === 'Ночная' ? s.start >= '08:00' && s.end <= '20:00' : s.end <= '08:00' || s.start >= '20:00');
@@ -39,14 +40,20 @@ export default function Worker() {
   const [tab, setTab] = useState('home');
   const [theme, setThemeS] = useState(pref('theme', 'auto'));
   const [scale, setScaleS] = useState(+pref('scale', '1'));
+  // Состояние экрана «Спорт» живёт здесь, чтобы при переходах между вкладками не сбрасывались день и фильтры
+  const [sportDay, setSportDay] = useState(null);
+  const [onlyMine, setOnlyMine] = useState(true);
+  const [kind, setKind] = useState(null);
   const me = useApi('/my');
+  useEffect(() => { document.body.classList.add('wk-body'); return () => document.body.classList.remove('wk-body'); }, []);
   const mine = useApi('/sport/my', [tab]);
   if (me.error) return <ErrorBox error={me.error} />;
   if (!me.data) return <Loading />;
   const e = me.data.employee;
   const dark = theme === 'dark' || (theme === 'auto' && e.shift === 'Ночная');
   const ctx = {
-    me: me.data, mine: mine.data || [], reloadMine: mine.reload, go: setTab,
+    me: me.data, mine: mine.data || [], reloadMine: mine.reload, go: (t, day) => { if (day) { setSportDay(day); setKind(null); } setTab(t); scrollTo(0, 0); },
+    sport: { day: sportDay, setDay: setSportDay, onlyMine, setOnlyMine, kind, setKind },
     theme, setTheme: (v) => { localStorage.setItem('wk.theme', v); setThemeS(v); },
     scale, setScale: (v) => { localStorage.setItem('wk.scale', String(v)); setScaleS(v); },
   };
@@ -233,12 +240,10 @@ function Home({ me, mine, reloadMine, go }) {
 }
 
 // ---------- Спорт ----------
-function Sport({ me, reloadMine }) {
+function Sport({ me, reloadMine, sport }) {
   const e = me.employee;
   const toast = useToast();
-  const [dayI, setDayI] = useState(0);
-  const [onlyMine, setOnlyMine] = useState(true);
-  const [kind, setKind] = useState(null);
+  const { onlyMine, setOnlyMine, kind, setKind } = sport;
   const [confirm, setConfirm] = useState(null);
   const { data, error, reload } = useApi('/sport/sessions' + qs({ from: me.today, to: addDays(me.today, 13) }));
   const [cancel, sheet] = useCancel(() => { reload(); reloadMine(); });
@@ -246,11 +251,15 @@ function Sport({ me, reloadMine }) {
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
   const st = stayInfo(me);
-  const day = days[Math.min(dayI, days.length - 1)];
+  const day = days.includes(sport.day) ? sport.day : days[0];
   const objects = [...new Set(data.sessions.map((s) => s.object))];
   const past = (s) => s.date === me.today && s.start <= nowHM();
-  const list = data.sessions.filter((s) => s.date === day && !past(s) && (!kind || s.object === kind) && (!onlyMine || fitsShift(s, e.shift)));
-  const weekLeft = Math.max(0, 4 - data.sessions.filter((s) => s.my_booking && s.date < addDays(me.today, 7)).length);
+  // Занятия, на которые вы записаны, видны всегда — даже если фильтр их бы скрыл
+  const list = data.sessions.filter((s) => s.date === day && !past(s) && (s.my_booking || ((!kind || s.object === kind) && (!onlyMine || fitsShift(s, e.shift)))));
+  const limit = data.weekLimit || 4;
+  const weekOf = (d) => { const x = new Date(d + 'T00:00:00Z'); return addDays(d, -((x.getUTCDay() + 6) % 7)); };
+  const usedInWeek = (d) => data.sessions.filter((s) => s.my_booking && weekOf(s.date) === weekOf(d)).length;
+  const bookedDays = new Set(data.sessions.filter((s) => s.my_booking).map((s) => s.date));
 
   const book = async (s) => {
     setConfirm(null);
@@ -271,8 +280,9 @@ function Sport({ me, reloadMine }) {
         <>
           <div className="wk-days">
             {days.map((d, i) => (
-              <button key={d} className={'wk-day' + (d === day ? ' on' : '')} onClick={() => setDayI(i)}>
+              <button key={d} className={'wk-day' + (d === day ? ' on' : '')} style={{ '--i': i }} onClick={() => sport.setDay(d)}>
                 <small className={d === me.today ? 'today' : ''}>{d === me.today ? 'Сегодня' : wd(d)}</small><b>{+d.slice(8)}</b>
+                {bookedDays.has(d) && <i className="wk-day__dot" />}
               </button>
             ))}
           </div>
@@ -290,7 +300,7 @@ function Sport({ me, reloadMine }) {
             </>
           )}
           <div className="wk-gap s" />
-          <div className="wk-rules"><Icon name="info" size={22} />Лимит: до 4 записей в неделю · Вход в зал только в сменной обуви</div>
+          <div className="wk-rules"><Icon name="info" size={22} /><span>Лимит: до {limit} записей в неделю — на этой неделе {usedInWeek(day)} из {limit} · Вход в зал только в сменной обуви</span></div>
           <div className="wk-gap s" />
           {list.length === 0 && (
             <Panel>
@@ -298,12 +308,12 @@ function Sport({ me, reloadMine }) {
               <Big kind="secondary" onClick={() => setOnlyMine(false)}>Показать все занятия</Big>
             </Panel>
           )}
-          {list.map((s) => {
+          {list.map((s, idx) => {
             const free = s.capacity - s.booked;
             const full = free <= 0;
             const fits = fitsShift(s, e.shift);
             return (
-              <Panel key={s.id} className={'wk-sess' + (s.my_booking ? ' ok' : '')} style={{ marginBottom: 12 }}>
+              <Panel key={s.id} className={'wk-sess wk-rise' + (s.my_booking ? ' ok' : '')} style={{ marginBottom: 12, '--i': idx }}>
                 <div className="wk-sess__top">
                   <div><div className="time">{s.start}–{s.end}</div><div className="kind">{s.object}</div><div className="instr">Инструктор: {s.instructor}</div></div>
                   <span className="wk-kind-ic"><Icon name={kindIcon(s.object)} size={28} /></span>
@@ -327,7 +337,9 @@ function Sport({ me, reloadMine }) {
       {confirm && (
         <Sheet onClose={() => setConfirm(null)}>
           <h3>Записаться: {confirm.object}?</h3>
-          <p style={{ fontSize: 18, fontWeight: 500, color: 'var(--accent)', marginBottom: 8 }}>После этого останется записей на неделю: {Math.max(0, weekLeft - 1)}</p>
+          <p style={{ fontSize: 18, fontWeight: 500, color: usedInWeek(confirm.date) >= limit ? 'var(--err)' : 'var(--accent)', marginBottom: 8 }}>
+            {usedInWeek(confirm.date) >= limit ? `На этой неделе уже ${limit} записи — это лимит` : `После этого останется записей на неделю: ${limit - usedInWeek(confirm.date) - 1}`}
+          </p>
           <div className="row2"><span>Когда</span><b>{bookingLabel(confirm, me.today)}</b></div>
           <div className="row2"><span>Где</span><b>{confirm.object}</b></div>
           <div className="row2"><span>Мест</span><b>Свободно {confirm.capacity - confirm.booked} из {confirm.capacity}</b></div>
@@ -367,10 +379,11 @@ function Bookings({ me, mine, reloadMine, go }) {
           <div className="wk-cap">Предстоящие</div>
           <div style={{ height: 10 }} />
           {list.map((b) => (
-            <Panel key={b.id} style={{ padding: 16, marginBottom: 12 }}>
+            <Panel key={b.id} className="wk-rise" style={{ padding: 16, marginBottom: 12, '--i': list.indexOf(b) }}>
               <div className="wk-tile__row">
                 <span className="wk-kind-ic"><Icon name={kindIcon(b.object)} size={28} /></span>
-                <div><b>{b.object}</b><span>{dayLabel(b.date, me.today)} · {b.start}–{b.end}</span><em>Вы записаны</em></div>
+                <div style={{ flex: 1 }}><b>{b.object}</b><span>{dayLabel(b.date, me.today)} · {b.start}–{b.end}</span><em>Вы записаны</em></div>
+                <button className="wk-open" aria-label="Открыть в расписании" onClick={() => go('sport', b.date)}><Icon name="right" size={22} /></button>
               </div>
               <div className="wk-btns">
                 <Big kind="secondary" icon="qr" onClick={() => showQr(b)}>QR</Big>

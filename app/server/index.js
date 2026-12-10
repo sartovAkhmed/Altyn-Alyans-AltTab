@@ -17,7 +17,35 @@ if (!fs.existsSync(DB_PATH)) seed();
 const db = openDb();
 migrateMail(db);
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '20mb' }));
+
+// Демо на Vercel: у каждого экземпляра функции своя база в /tmp, созданная заново из одинаковых данных.
+// Браузер ведёт журнал своих изменений (x-demo-seq — номер изменения, x-demo-total — сколько их всего)
+// и досылает экземпляру те, которых он ещё не видел. Так записи, заселения и дата не пропадают.
+// Счётчик хранится в той же базе, что и данные: перезапуск процесса без сброса базы не применит журнал повторно
+db.exec('CREATE TABLE IF NOT EXISTS demo_applied (client TEXT PRIMARY KEY, n INTEGER NOT NULL)');
+const demoApplied = {
+  get: (c) => db.prepare('SELECT n FROM demo_applied WHERE client=?').get(c)?.n || 0,
+  set: (c, n) => db.prepare('INSERT INTO demo_applied(client, n) VALUES(?, ?) ON CONFLICT(client) DO UPDATE SET n=excluded.n').run(c, n),
+};
+if (process.env.VERCEL || process.env.DEMO_SYNC) app.use('/api', (req, res, next) => {
+  res.set('x-demo-log', 'on');
+  res.set('access-control-expose-headers', 'x-demo-log');
+  const client = req.get('x-demo-client');
+  if (!client) return next();
+  const have = demoApplied.get(client) || 0;
+  const seq = req.get('x-demo-seq');
+  if (seq != null) {
+    const i = +seq;
+    if (i < have) return res.json({ demoSkipped: true });
+    if (i > have) return res.status(202).json({ error: 'demo-sync', from: have });
+    demoApplied.set(client, i + 1);
+    return next();
+  }
+  const total = +(req.get('x-demo-total') || 0);
+  if (have < total) return res.status(202).json({ error: 'demo-sync', from: have });
+  next();
+});
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const today = () => getSetting(db, 'today', new Date().toISOString().slice(0, 10));
@@ -47,7 +75,7 @@ app.post('/api/login', wrap((req) => {
 }));
 // На Vercel запросы обслуживают разные экземпляры функции со своей копией базы,
 // поэтому там сессия — подписанный токен (данные пользователя + HMAC), а не запись в базе.
-if (process.env.VERCEL) {
+if (process.env.VERCEL || process.env.DEMO_SYNC) {
   const KEY = process.env.SESSION_SECRET || 'altyn-demo-vercel';
   const sign = (s) => crypto.createHmac('sha256', KEY).update(s).digest('base64url');
   sessions.set = () => {};
@@ -189,6 +217,49 @@ app.get('/api/map', auth('commandant'), wrap((req) => {
     LEFT JOIN employees ow ON ow.tab=b.owner LEFT JOIN employees pa ON pa.tab=b.partner
     WHERE b.camp=? ORDER BY b.id`).all(date, date, camp);
   return { date, camp, rooms: rooms.map((r) => ({ ...r, beds: beds.filter((b) => b.room === r.id) })) };
+}));
+
+// ---------- Календарь занятости: кровати × даты ----------
+app.get('/api/timeline', auth('commandant'), wrap((req) => {
+  const camp = req.query.camp || 'Пионерский лагерь';
+  const from = req.query.from || today();
+  const to = req.query.to || addDays(from, 30); // не включительно
+  const building = req.query.building || null;
+  const beds = db.prepare(`SELECT b.id, b.room, b.building, r.floor, r.female, r.status FROM beds b JOIN rooms r ON r.id=b.room
+     WHERE b.camp=? AND (? IS NULL OR b.building=?) ORDER BY b.building, r.floor, b.room, b.id`).all(camp, building, building);
+  const items = db.prepare(`SELECT s.id, s.bed, s.kind, s.person, s.check_in, s.check_out, s.source,
+      COALESCE(e.name, g.name) name, g.org, e.shift, e.dept, e.position
+    FROM stays s JOIN beds b ON b.id=s.bed
+    LEFT JOIN employees e ON s.kind='employee' AND e.tab=s.person
+    LEFT JOIN guests g ON s.kind='guest' AND g.id=s.person
+    WHERE s.cancelled=0 AND b.camp=? AND (? IS NULL OR b.building=?) AND s.check_in < ? AND s.check_out > ?
+    ORDER BY s.check_in`).all(camp, building, building, to, from);
+
+  // Нехватка мест по дням (по всему лагерю): люди без кровати против свободных рабочих кроватей
+  const waiting = [
+    ...db.prepare(`SELECT p.kind, p.check_in, p.check_out, COALESCE(e.sex, g.sex) sex FROM pending p
+       LEFT JOIN employees e ON p.kind='employee' AND e.tab=p.person LEFT JOIN guests g ON p.kind='guest' AND g.id=p.person
+       WHERE p.resolved=0 AND p.camp=? AND p.check_in < ? AND p.check_out > ?`).all(camp, to, from),
+    ...db.prepare(`SELECT 'guest' kind, g.date_in check_in, g.date_out check_out, g.sex FROM guests g
+       WHERE g.camp=? AND g.date_in < ? AND g.date_out > ?
+         AND NOT EXISTS (SELECT 1 FROM stays s WHERE s.kind='guest' AND s.person=g.id AND s.cancelled=0)
+         AND NOT EXISTS (SELECT 1 FROM pending p WHERE p.kind='guest' AND p.person=g.id AND p.resolved=0)`).all(camp, to, from),
+  ];
+  const work = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(r.female),0) f FROM beds b JOIN rooms r ON r.id=b.room WHERE b.camp=? AND r.status='работает'`).get(camp);
+  const busyQ = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(r.female),0) f FROM stays s JOIN beds b ON b.id=s.bed JOIN rooms r ON r.id=b.room
+     WHERE s.cancelled=0 AND b.camp=? AND r.status='работает' AND s.check_in <= ? AND s.check_out > ?`);
+  const shortages = [];
+  for (let d = from; d < to; d = addDays(d, 1)) {
+    const on = waiting.filter((w) => w.check_in <= d && w.check_out > d);
+    if (!on.length) continue;
+    const busy = busyQ.get(camp, d, d);
+    const free = work.n - busy.n, freeF = work.f - busy.f;
+    const add = (kind, needed, fr) => { if (needed) shortages.push({ date: d, kind, needed, free: fr, missing: Math.max(0, needed - fr) }); };
+    add('total', on.length, free);
+    add('female', on.filter((w) => w.sex === 'Ж').length, freeF);
+    add('guest', on.filter((w) => w.kind === 'guest').length, free);
+  }
+  return { camp, from, to, today: today(), buildings: [...new Set(db.prepare('SELECT building FROM rooms WHERE camp=? ORDER BY building').all(camp).map((r) => r.building))], beds, items, shortages };
 }));
 
 app.get('/api/search', auth('commandant'), wrap((req) => {
@@ -384,18 +455,22 @@ app.get('/api/sport/sessions', auth(), wrap((req) => {
     const cur = stays.find((s) => s.check_out > from);
     camp = cur?.camp || db.prepare('SELECT camp FROM employees WHERE tab=?').get(req.user.tab).camp;
     const rows = sessionsQuery.all(req.user.tab, camp, from, to);
-    return { camp, today: today(), sessions: rows.map((r) => ({ ...r, onShift: stays.some((s) => s.check_in <= r.date && s.check_out > r.date) })) };
+    return { camp, today: today(), weekLimit: WEEK_LIMIT, sessions: rows.map((r) => ({ ...r, onShift: stays.some((s) => s.check_in <= r.date && s.check_out > r.date) })) };
   }
   return { camp, today: today(), sessions: sessionsQuery.all('', camp || 'Пионерский лагерь', from, to) };
 }));
 app.get('/api/sport/objects', auth(), wrap(() => db.prepare('SELECT * FROM sport_objects').all()));
 
+const WEEK_LIMIT = 4;
+// Текущее время лагеря (Джеруй, UTC+6) — сервер на Vercel работает в UTC
+const campTime = () => new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Bishkek', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
 // Запись: лимит мест проверяется внутри транзакции с блокировкой записи — гонки невозможны
 function book(tab, sessionId, { walkIn = false } = {}) {
   return tx(db, () => {
     const s = db.prepare('SELECT ss.*, o.capacity, o.camp, o.name FROM sport_sessions ss JOIN sport_objects o ON o.id=ss.object WHERE ss.id=?').get(sessionId);
     if (!s) throw new HttpError(404, 'Занятие не найдено');
     if (s.date < today()) throw new HttpError(400, 'Занятие уже прошло');
+    if (!walkIn && s.date === today() && s.start <= campTime()) throw new HttpError(400, 'Занятие уже началось');
     const camp = campOf(tab, s.date);
     if (!camp) throw new HttpError(400, `В этот день (${isoToRu(s.date)}) вы не на вахте`);
     if (camp !== s.camp) throw new HttpError(400, `Занятие проходит в «${s.camp}», а вы живёте в «${camp}»`);
@@ -403,6 +478,13 @@ function book(tab, sessionId, { walkIn = false } = {}) {
        WHERE b.tab=? AND b.status='booked' AND ss.date=? AND ss.start < ? AND ss.end > ? AND ss.id<>?`).get(tab, s.date, s.end, s.start, s.id);
     if (clash) throw new HttpError(409, `В это время вы уже записаны: ${clash.name}, ${clash.start}`);
     if (db.prepare("SELECT 1 FROM bookings WHERE session=? AND tab=? AND status='booked'").get(s.id, tab)) throw new HttpError(409, 'Вы уже записаны');
+    // Лимит: до 4 записей в календарную неделю (пн–вс)
+    if (!walkIn) {
+      const wd = (new Date(s.date + 'T00:00:00Z').getUTCDay() + 6) % 7, mon = addDays(s.date, -wd);
+      const { w } = db.prepare(`SELECT COUNT(*) w FROM bookings b JOIN sport_sessions ss ON ss.id=b.session
+         WHERE b.tab=? AND b.status='booked' AND ss.date BETWEEN ? AND ?`).get(tab, mon, addDays(mon, 6));
+      if (w >= WEEK_LIMIT) throw new HttpError(409, `На этой неделе уже ${w} записи — это лимит. Отмените одну, чтобы записаться`);
+    }
     const { n } = db.prepare("SELECT COUNT(*) n FROM bookings WHERE session=? AND status='booked'").get(s.id);
     if (n >= s.capacity) throw new HttpError(409, `Мест нет: занято ${n} из ${s.capacity}`);
     const { lastInsertRowid } = db.prepare("INSERT INTO bookings(session,tab,created,status,attended) VALUES(?,?,?,'booked',?)")
