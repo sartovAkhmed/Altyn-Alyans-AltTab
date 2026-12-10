@@ -1,0 +1,183 @@
+/* Мобильное приложение вахтовика — один в один с Flutter-версией «Жайлоо»
+   (hack/lib/features/worker: worker_shell.dart, widgets/ui.dart, widgets/worker_widgets.dart, pages/*).
+   Палитра из core/theme/app_colors.dart: светлая и тёмная («По смене» — ночной смене тёмная). */
+
+.wk { --bg: #FFFFFF; --surface: #F4F4F4; --elev: #FFFFFF; --border: #EAEAEA; --border-strong: #262626;
+  --tx: #000000; --tx2: #333333; --muted: #646464; --accent: var(--corp-orange); --ok: var(--corp-norma); --err: var(--corp-avariya);
+  min-height: 100vh; background: var(--elev); color: var(--tx); font-family: var(--font-sans); }
+.wk.dark { --bg: #000000; --surface: #262626; --elev: #333333; --border: rgba(255,255,255,.16); --border-strong: #A7A7A7;
+  --tx: #FFFFFF; --tx2: #D9D9D9; --muted: #A7A7A7; }
+.wk-app { max-width: 520px; margin: 0 auto; min-height: 100vh; background: var(--bg); position: relative; }
+.wk-page { padding: 16px 20px 112px; display: flex; flex-direction: column; }
+.wk .num { font-family: var(--font-sans); font-feature-settings: 'tnum'; }
+
+.wk-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.wk-top .logo { height: 30px; width: auto; }
+.wk-top svg { color: var(--ok); }
+.wk-title { font-size: 32px; line-height: 1.1; font-weight: 400; letter-spacing: -0.3px; margin: 4px 0 4px; }
+.wk-sub { font-size: 17px; color: var(--muted); margin: 0 0 20px; }
+.wk-sub.s { font-size: 16px; }
+.wk-gap { height: 16px; flex: none; }
+.wk-gap.s { height: 12px; }
+.wk-gap.l { height: 20px; }
+
+/* Caption: AA.label 13, оранжевый */
+.wk-cap { font-size: 13px; line-height: 1; font-weight: 500; letter-spacing: 0.6px; text-transform: uppercase; color: var(--accent); }
+.wk-cap.muted { color: var(--muted); }
+
+/* Panel: surface, радиус 24, отступ 20 */
+.wk-panel { background: var(--surface); border-radius: 24px; padding: 20px; }
+.wk-panel.ok { box-shadow: inset 0 0 0 1.2px rgba(0,148,141,.6); }
+
+/* BigButton: высота 56, радиус 12, 17/500 */
+.wk-btn { appearance: none; width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px;
+  border-radius: 12px; border: 1.2px solid transparent; font-family: inherit; font-size: 17px; font-weight: 500; cursor: pointer; text-align: center; }
+.wk-btn svg { flex: none; }
+.wk-btn.primary { background: var(--corp-yellow); color: #121212; }
+.wk-btn.primary:active { background: var(--corp-yellow-hover); }
+.wk-btn.dark { background: #262626; color: #FFFFFF; }
+.wk-btn.secondary { background: transparent; color: var(--tx); border-color: var(--border-strong); }
+.wk-btn.danger { background: transparent; color: var(--err); border-color: var(--err); }
+.wk-btn.ghost-light { background: transparent; color: #FFFFFF; border-color: rgba(255,255,255,.4); }
+.wk-btn:disabled { background: #D3D3D3; color: #FFFFFF; border-color: transparent; cursor: default; }
+.wk-btns { display: flex; gap: 10px; }
+.wk-btns > * { flex: 1; }
+
+/* Notice: рамка 1.2 цветом, радиус 16 */
+.wk-notice { display: flex; gap: 12px; padding: 16px; border-radius: 16px; background: var(--bg); border: 1.2px solid var(--accent); }
+.wk-notice > svg { color: var(--accent); flex: none; }
+.wk-notice.ok { border-color: var(--ok); } .wk-notice.ok > svg, .wk-notice.ok b { color: var(--ok); }
+.wk-notice.err { border-color: var(--err); } .wk-notice.err > svg, .wk-notice.err b { color: var(--err); }
+.wk-notice b { display: block; font-size: 17px; font-weight: 500; color: var(--accent); margin-bottom: 4px; }
+.wk-notice span { font-size: 16px; line-height: 1.4; color: var(--tx2); }
+
+/* Пропуск в комнату: чёрная карточка */
+.wk-pass { background: #000000; color: #FFFFFF; border-radius: 24px; padding: 22px 24px; }
+.wk-pass__head { display: flex; align-items: center; }
+.wk-pass__head .wk-cap { flex: none; }
+.wk-pass__head i { flex: 1; height: 1px; background: rgba(255,255,255,.16); margin-left: 12px; }
+.wk-cross { position: relative; width: 12px; height: 12px; margin-left: 8px; flex: none; }
+.wk-cross::before, .wk-cross::after { content: ''; position: absolute; background: var(--corp-light-gray); }
+.wk-cross::before { left: 0; right: 0; top: 50%; height: 1.6px; margin-top: -0.8px; }
+.wk-cross::after { top: 0; bottom: 0; left: 50%; width: 1.6px; margin-left: -0.8px; }
+.wk-pass__cells { display: flex; align-items: center; margin-top: 16px; }
+.wk-pass__cell { flex: 1 1 auto; min-width: 0; }
+.wk-pass__cell small { display: block; font-size: 14px; color: var(--corp-light-gray); margin-bottom: 4px; }
+.wk-pass__cell b { display: block; font-size: clamp(34px, 11vw, 48px); line-height: 1; font-weight: 500; letter-spacing: -0.96px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-feature-settings: 'tnum'; }
+.wk-pass__div { width: 1px; height: 56px; margin: 0 12px; background: rgba(255,255,255,.16); flex: none; }
+.wk-pass__line { height: 1px; background: rgba(255,255,255,.16); margin: 16px 0 14px; }
+.wk-pass__where { font-size: 17px; }
+.wk-pass__algo { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 14px; color: rgba(255,255,255,.7); }
+.wk-pass__algo svg { color: var(--accent); flex: none; }
+.wk-pass h3 { font-size: 26px; line-height: 1.15; font-weight: 400; margin: 16px 0 6px; }
+.wk-pass .when { font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.44px; font-feature-settings: 'tnum'; }
+.wk-pass .where { font-size: 16px; line-height: 1.35; color: var(--corp-light-gray); margin-top: 4px; }
+.wk-pass__id { text-align: center; margin: 18px 0 0; padding: 18px 12px 14px; border-radius: 16px; background: #FFFFFF; color: #000000; }
+.wk-pass__id b { display: block; font-size: 44px; line-height: 1; font-weight: 500; letter-spacing: -0.88px; font-feature-settings: 'tnum'; }
+.wk-pass__id span { display: block; font-size: 17px; margin-top: 6px; }
+.wk-pass .hint { font-size: 15px; line-height: 1.35; color: var(--corp-light-gray); text-align: center; margin: 10px 0 18px; }
+.wk-pass .rule { font-size: 14px; line-height: 1.4; color: var(--corp-light-gray); margin-top: 10px; }
+
+/* InfoRow: квадрат 44 с иконкой, подпись 15, значение 18/500 */
+.wk-info { display: flex; gap: 14px; padding: 10px 0; }
+.wk-info__ic { width: 44px; height: 44px; border-radius: 12px; background: var(--elev); display: grid; place-items: center; flex: none; color: var(--tx); }
+.wk-info small { display: block; font-size: 15px; color: var(--muted); }
+.wk-info b { display: block; font-size: 18px; line-height: 1.3; font-weight: 500; margin-top: 2px; font-feature-settings: 'tnum'; }
+.wk-load { height: 6px; border-radius: 6px; background: var(--border); overflow: hidden; }
+.wk-load > span { display: block; height: 100%; background: var(--ok); }
+.wk-load.full > span { background: var(--err); }
+
+/* Полоса дней */
+.wk-days { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; }
+.wk-days::-webkit-scrollbar { display: none; }
+.wk-day { appearance: none; flex: none; width: 76px; height: 84px; border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface); color: var(--tx);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: inherit; cursor: pointer; }
+.wk-day small { font-size: 14px; font-weight: 500; color: var(--muted); }
+.wk-day small.today { color: var(--accent); }
+.wk-day b { font-size: 28px; font-weight: 500; }
+.wk-day.on { background: var(--tx); border-color: var(--tx); color: var(--bg); }
+.wk-day.on small { color: var(--bg); }
+
+/* Переключатель «Только удобное для моей смены» */
+.wk-switch { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; }
+.wk-switch > svg { color: var(--tx2); flex: none; }
+.wk-switch span { flex: 1; font-size: 17px; font-weight: 500; }
+.wk-switch input { display: none; }
+.wk-switch i { width: 52px; height: 32px; border-radius: 16px; background: var(--border); position: relative; flex: none; transition: background 150ms; }
+.wk-switch i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--muted); transition: transform 150ms, background 150ms; }
+.wk-switch input:checked + i { background: var(--corp-yellow); }
+.wk-switch input:checked + i::after { transform: translateX(20px); background: #FFFFFF; }
+
+.wk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wk-chip { appearance: none; min-height: 48px; padding: 12px 18px; border-radius: 12px; border: 0; background: var(--surface); color: var(--tx); font: inherit; font-size: 17px; font-weight: 500; cursor: pointer; }
+.wk-chip.on { background: #262626; color: #FFFFFF; }
+.wk.dark .wk-chip.on { background: #FFFFFF; color: #000000; }
+.wk-rules { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1.2px solid var(--border); font-size: 15px; line-height: 1.4; color: var(--tx2); }
+.wk-rules svg { color: var(--muted); flex: none; }
+
+/* Карточка занятия */
+.wk-sess.past { opacity: .55; }
+.wk-sess__top { display: flex; gap: 12px; align-items: flex-start; }
+.wk-sess__top > div { flex: 1; min-width: 0; }
+.wk-sess .time { font-size: 26px; font-weight: 500; font-feature-settings: 'tnum'; }
+.wk-sess .kind { font-size: 19px; font-weight: 500; margin-top: 2px; }
+.wk-sess .instr { font-size: 15px; color: var(--muted); }
+.wk-kind-ic { width: 52px; height: 52px; border-radius: 14px; background: var(--elev); display: grid; place-items: center; color: var(--accent); flex: none; }
+.wk-sess .places { font-size: 17px; font-weight: 500; margin: 14px 0 8px; }
+.wk-sess .places.full { color: var(--err); }
+.wk-fit { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; color: var(--ok); margin: 10px 0 14px; }
+.wk-fit.warn { color: var(--accent); }
+.wk-booked { height: 52px; border-radius: 16px; background: rgba(0,148,141,.12); color: var(--ok); display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 18px; font-weight: 500; margin-bottom: 10px; }
+
+/* Плитка записи */
+.wk-tile__row { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+.wk-tile__row b { display: block; font-size: 19px; font-weight: 500; }
+.wk-tile__row span { display: block; font-size: 17px; color: var(--tx2); }
+.wk-tile__row em { display: block; font-style: normal; font-size: 16px; font-weight: 500; color: var(--ok); margin-top: 2px; }
+.wk-tile__row em.warn { color: var(--accent); }
+.wk-note { font-size: 15px; line-height: 1.45; color: var(--muted); margin-top: 8px; }
+.wk-empty { text-align: center; padding: 24px; }
+.wk-empty svg { color: var(--muted); }
+.wk-empty b { display: block; font-size: 22px; font-weight: 500; margin-top: 12px; }
+.wk-empty p { font-size: 17px; color: var(--tx2); margin: 6px 0 20px; }
+
+/* Профиль */
+.wk-prof { display: flex; gap: 16px; align-items: center; }
+.wk-avatar { width: 68px; height: 68px; border-radius: 50%; background: var(--accent); color: #FFFFFF; display: grid; place-items: center; font-size: 24px; font-weight: 500; flex: none; }
+.wk-prof b { display: block; font-size: 22px; font-weight: 500; }
+.wk-prof .tab { font-size: 17px; font-weight: 500; color: var(--tx2); margin-top: 2px; }
+.wk-prof .pos { font-size: 16px; color: var(--muted); }
+.wk-choice { display: flex; padding: 4px; border-radius: 16px; background: var(--elev); margin-top: 10px; }
+.wk.light-app .wk-choice { box-shadow: inset 0 0 0 1px var(--border); }
+.wk-choice button { appearance: none; flex: 1; height: 52px; padding: 0 6px; border-radius: 13px; border: 1px solid transparent; background: transparent; font: inherit; font-size: 16px; font-weight: 500; color: var(--muted); cursor: pointer; }
+.wk-choice button.on { background: var(--surface); border-color: var(--border-strong); color: var(--tx); }
+.wk-hint { font-size: 14px; color: var(--muted); margin-top: 8px; }
+.wk-help { display: flex; gap: 12px; }
+.wk-help > svg { color: var(--accent); flex: none; }
+.wk-help b { display: block; font-size: 18px; font-weight: 500; }
+.wk-help span { display: block; font-size: 16px; color: var(--tx2); margin-top: 4px; }
+.wk-server { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--muted); margin-top: 16px; }
+.wk-server svg { color: var(--ok); }
+
+/* Нижняя навигация: высота 78, жёлтый индикатор 64×32 */
+.wk-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: min(520px, 100%); height: calc(78px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg); border-top: 1px solid var(--border); display: flex; z-index: 40; }
+.wk-nav button { appearance: none; flex: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font-family: inherit; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; position: relative; }
+.wk-nav .ind { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--tx); position: relative; }
+.wk-nav button.on { color: var(--tx); }
+.wk-nav button.on .ind { background: var(--corp-yellow); color: #000000; }
+.wk-nav .badge { position: absolute; top: -2px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--err); color: #FFFFFF; font-size: 11px; display: grid; place-items: center; }
+
+/* Нижний лист подтверждения */
+.wk-sheet-wrap { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; justify-content: center; }
+.wk-sheet { width: min(520px, 100%); background: var(--bg); color: var(--tx); border-radius: 24px 24px 0 0; padding: 12px 20px calc(20px + env(safe-area-inset-bottom)); }
+.wk-sheet__grip { width: 44px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto 20px; }
+.wk-sheet h3 { font-size: 26px; line-height: 1.2; font-weight: 400; margin: 0 0 10px; }
+.wk-sheet .row2 { display: flex; padding: 8px 0; }
+.wk-sheet .row2 span { width: 90px; flex: none; font-size: 17px; color: var(--muted); }
+.wk-sheet .row2 b { font-size: 18px; font-weight: 500; }
+.wk-sheet p { font-size: 17px; color: var(--tx2); margin: 0; }
+.wk-toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(488px, calc(100% - 32px)); z-index: 90;
+  background: #262626; color: #FFFFFF; padding: 16px 18px; border-radius: 12px; font-size: 17px; font-weight: 500; }
+.wk-toast.err { background: var(--corp-avariya); }

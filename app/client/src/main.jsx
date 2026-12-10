@@ -18,6 +18,7 @@ import Guests from './pages/Guests.jsx';
 import SportAdmin from './pages/SportAdmin.jsx';
 import Journal from './pages/Journal.jsx';
 import Rules from './pages/Rules.jsx';
+import People from './pages/People.jsx';
 import Worker from './pages/Worker.jsx';
 import Instructor from './pages/Instructor.jsx';
 
@@ -32,7 +33,7 @@ function DsStyles() {
 }
 
 export const SECTIONS = [
-  ['/', 'Обзор', 'dashboard'], ['/import', 'Пересменка', 'file'], ['/map', 'Номерной фонд', 'door'], ['/pending', 'Без места', 'queue'],
+  ['/', 'Обзор', 'dashboard'], ['/import', 'Пересменка', 'file'], ['/map', 'Номерной фонд', 'door'], ['/people', 'Сотрудники', 'badge'], ['/pending', 'Без места', 'queue'],
   ['/guests', 'Гости', 'luggage'], ['/sport', 'Спорт', 'sport'], ['/rules', 'Правила', 'rule'], ['/journal', 'Журнал', 'history'],
 ];
 
@@ -105,6 +106,7 @@ function App() {
         <Route path="/pending" element={<Pending />} />
         <Route path="/guests" element={<Guests />} />
         <Route path="/sport" element={<SportAdmin />} />
+        <Route path="/people" element={<People />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/journal" element={<Journal />} />
         <Route path="*" element={<Navigate to="/" />} />

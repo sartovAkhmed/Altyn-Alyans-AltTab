@@ -335,9 +335,19 @@ app.get('/api/export', auth('commandant'), wrap(async (req, res) => {
   res.end();
 }));
 
+// ---------- Сотрудники ----------
+app.get('/api/employees', auth('commandant'), wrap((req) => {
+  const t = req.query.date || today();
+  return db.prepare(`SELECT e.tab, e.name, e.sex, e.dept, e.position, e.category, e.camp, e.shift, e.partner, e.is_new,
+      p.name partner_name, cur.bed, cur.check_out
+    FROM employees e LEFT JOIN employees p ON p.tab=e.partner
+    LEFT JOIN (SELECT s.person, s.bed, s.check_out FROM stays s WHERE s.kind='employee' AND s.cancelled=0 AND s.check_in <= ? AND s.check_out > ?) cur ON cur.person=e.tab
+    ORDER BY e.tab`).all(t, t);
+}));
+
 // ---------- Спорт ----------
 const campOf = (tab, date) => db.prepare(`SELECT b.camp FROM stays s JOIN beds b ON b.id=s.bed WHERE s.kind='employee' AND s.person=? AND s.cancelled=0 AND s.check_in <= ? AND s.check_out > ?`).get(tab, date, date)?.camp;
-const myStays = (tab) => db.prepare(`SELECT s.check_in, s.check_out, s.bed, b.room, b.camp FROM stays s JOIN beds b ON b.id=s.bed WHERE s.kind='employee' AND s.person=? AND s.cancelled=0 ORDER BY s.check_in`).all(tab);
+const myStays = (tab) => db.prepare(`SELECT s.check_in, s.check_out, s.bed, s.source, b.room, b.camp, r.building, r.floor FROM stays s JOIN beds b ON b.id=s.bed JOIN rooms r ON r.id=b.room WHERE s.kind='employee' AND s.person=? AND s.cancelled=0 ORDER BY s.check_in`).all(tab);
 
 app.get('/api/my', auth('worker'), wrap((req) => {
   const e = db.prepare('SELECT * FROM employees WHERE tab=?').get(req.user.tab);
@@ -346,7 +356,18 @@ app.get('/api/my', auth('worker'), wrap((req) => {
   const current = stays.find((s) => s.check_in <= t && s.check_out > t) || stays.find((s) => s.check_in > t) || null;
   const roommates = current ? db.prepare(`SELECT e.name, e.shift, s.bed FROM stays s JOIN beds b ON b.id=s.bed JOIN employees e ON e.tab=s.person
       WHERE b.room=? AND s.cancelled=0 AND s.check_in <= ? AND s.check_out > ? AND s.person<>?`).all(current.room, t > current.check_in ? t : current.check_in, t > current.check_in ? t : current.check_in, req.user.tab) : [];
-  return { employee: e, today: t, current, roommates };
+  // Сменщик: где он сейчас и когда приедет / уедет
+  let partner = null;
+  if (e.partner) {
+    const p = db.prepare('SELECT tab, name FROM employees WHERE tab=?').get(e.partner);
+    if (p) {
+      const ps = myStays(p.tab);
+      const now = ps.find((x) => x.check_in <= t && x.check_out > t);
+      const next = ps.find((x) => x.check_in > t);
+      partner = { ...p, onSite: !!now, until: now?.check_out || null, next: next?.check_in || null };
+    }
+  }
+  return { employee: e, today: t, current, roommates, partner };
 }));
 
 const sessionsQuery = db.prepare(`SELECT ss.*, o.name object, o.camp, o.capacity, o.instructor,

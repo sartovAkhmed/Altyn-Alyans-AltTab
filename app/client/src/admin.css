@@ -240,3 +240,23 @@
   .ad-page { padding: 24px 16px 48px; }
   .ad-head h1 { font-size: 32px; }
 }
+
+/* Поле поиска с иконкой (TextField десктопа) */
+.ad-search { display: flex; align-items: center; gap: 10px; width: 380px; max-width: 100%; height: 52px; padding: 0 12px 0 16px; border-radius: 16px;
+  background: var(--corp-white); border: 1px solid var(--corp-gray-200); color: var(--corp-gray); }
+.ad-search:focus-within { border-color: var(--corp-dark-gray); }
+.ad-search input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 15px; color: var(--corp-black); }
+.ad-search button { appearance: none; border: 0; background: transparent; color: var(--corp-gray); cursor: pointer; padding: 4px; display: flex; }
+
+/* Спорт: занятия дня слева (тёмное — выбранное), отметки посещения */
+.ad-slot { appearance: none; width: 100%; text-align: left; font-family: inherit; display: flex; align-items: center; gap: 16px; padding: 20px; margin-bottom: 10px;
+  background: var(--corp-gray-100); color: var(--corp-black); border: 0; border-radius: 20px; cursor: pointer; }
+.ad-slot .t { font-size: 20px; font-weight: 500; letter-spacing: -0.4px; white-space: nowrap; font-feature-settings: 'tnum'; }
+.ad-slot b { display: block; font-weight: 500; font-size: 16px; }
+.ad-slot small { font-size: 13px; color: var(--corp-gray); }
+.ad-slot.on { background: var(--corp-black); color: var(--corp-white); }
+.ad-slot.on small { color: var(--corp-light-gray); }
+.ad-mark { appearance: none; padding: 8px 14px; border-radius: 10px; border: 1px solid var(--corp-gray-300); background: var(--corp-white); color: var(--corp-dark-gray);
+  font: inherit; font-size: 14px; cursor: pointer; }
+.ad-mark.norma.on { background: var(--corp-norma); border-color: var(--corp-norma); color: var(--corp-white); }
+.ad-mark.avariya.on { background: var(--corp-avariya); border-color: var(--corp-avariya); color: var(--corp-white); }

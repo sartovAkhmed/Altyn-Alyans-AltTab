@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api, auth, qs, ru, wd, short, addDays, plural } from '../api.js';
-import { useApi, Loading, ErrorBox, Bar, useToast, Logo, Icon } from '../ui.jsx';
-import { Badge, Button, Tabs, Tag } from '../ds/index.js';
+import { api, auth, qs, wd, addDays } from '../api.js';
+import { useApi, Loading, ErrorBox, useToast, Logo, Icon } from '../ui.jsx';
+import { Button } from '../ds/index.js';
+import '../worker.css';
 
+// Шапка для экранов инструктора (используется в Instructor.jsx)
 export function MobileHead({ title, sub, children }) {
   return (
     <header className="m-head">
@@ -19,146 +21,383 @@ export function MobileHead({ title, sub, children }) {
   );
 }
 
+// ---------- Мобильное приложение вахтовика: как worker_shell.dart во Flutter ----------
+const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const dayMonth = (d) => `${+d.slice(8)} ${MONTHS[d.slice(5, 7) - 1]}`;
+const shortDate = (d) => `${d.slice(8)}.${d.slice(5, 7)}`;
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+const nowHM = () => new Date().toTimeString().slice(0, 5);
+const kindIcon = (o) => (/футбол|волейбол|мяч/i.test(o) ? 'ball' : 'sport');
+// Удобно для смены: занятие не пересекается с рабочими часами (дневная 08–20, ночная 20–08)
+const fitsShift = (s, shift) => (shift === 'Ночная' ? s.start >= '08:00' && s.end <= '20:00' : s.end <= '08:00' || s.start >= '20:00');
+const dayLabel = (d, today) => (d === today ? 'Сегодня' : d === addDays(today, 1) ? 'Завтра' : `${wd(d)}, ${dayMonth(d)}`);
+const pref = (k, def) => localStorage.getItem('wk.' + k) || def;
+
 export default function Worker() {
-  const [tab, setTab] = useState('schedule');
+  const [tab, setTab] = useState('home');
+  const [theme, setThemeS] = useState(pref('theme', 'auto'));
+  const [scale, setScaleS] = useState(+pref('scale', '1'));
   const me = useApi('/my');
   const mine = useApi('/sport/my', [tab]);
   if (me.error) return <ErrorBox error={me.error} />;
   if (!me.data) return <Loading />;
-  const { employee: e, current } = me.data;
+  const e = me.data.employee;
+  const dark = theme === 'dark' || (theme === 'auto' && e.shift === 'Ночная');
+  const ctx = {
+    me: me.data, mine: mine.data || [], reloadMine: mine.reload, go: setTab,
+    theme, setTheme: (v) => { localStorage.setItem('wk.theme', v); setThemeS(v); },
+    scale, setScale: (v) => { localStorage.setItem('wk.scale', String(v)); setScaleS(v); },
+  };
+  const NAV = [['home', 'Главная', 'home'], ['sport', 'Спорт', 'sport'], ['bookings', 'Записи', 'calcheck'], ['profile', 'Профиль', 'user']];
   return (
-    <div className="mobile">
-      <MobileHead title={e.name} sub={`${e.position} · ${e.shift.toLowerCase()} смена`}>
-        {current && <div className="body-sm tertiary">{current.camp} · комната {current.room}</div>}
-      </MobileHead>
-      <div className="m-body">
-        {tab === 'schedule' && <Schedule me={me.data} onChange={mine.reload} />}
-        {tab === 'my' && <MyBookings list={mine.data} reload={mine.reload} today={me.data.today} />}
-        {tab === 'home' && <Home me={me.data} />}
+    <div className={'wk' + (dark ? ' dark' : '')}>
+      <div className="wk-app" style={{ zoom: scale }}>
+        {tab === 'home' && <Home {...ctx} />}
+        {tab === 'sport' && <Sport {...ctx} />}
+        {tab === 'bookings' && <Bookings {...ctx} />}
+        {tab === 'profile' && <Profile {...ctx} />}
       </div>
-      <nav className="tabbar">
-        <button className={tab === 'schedule' ? 'on' : ''} onClick={() => setTab('schedule')}><Icon name="calendar" />Расписание</button>
-        <button className={tab === 'my' ? 'on' : ''} onClick={() => setTab('my')}><Icon name="list" />Мои записи{mine.data?.length ? ` (${mine.data.length})` : ''}</button>
-        <button className={tab === 'home' ? 'on' : ''} onClick={() => setTab('home')}><Icon name="home" />Жильё</button>
+      <nav className="wk-nav">
+        {NAV.map(([k, l, ic]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); scrollTo(0, 0); }}>
+            <span className="ind"><Icon name={ic} size={26} />{k === 'bookings' && ctx.mine.length > 0 && tab !== k && <span className="badge">{ctx.mine.length}</span>}</span>
+            {l}
+          </button>
+        ))}
       </nav>
     </div>
   );
 }
 
-function Schedule({ me, onChange }) {
-  const toast = useToast();
-  const [day, setDay] = useState(me.today);
-  const [obj, setObj] = useState('все');
-  const { data, error, reload } = useApi('/sport/sessions' + qs({ from: me.today, to: addDays(me.today, 13) }));
-  const days = useMemo(() => [...Array(14)].map((_, i) => addDays(me.today, i)), [me.today]);
-  const onShift = (d) => data?.sessions.some((s) => s.date === d && s.onShift);
-  useEffect(() => {
-    // Если сегодня вахтовик дома — переключаемся на первый день вахты
-    if (data && !onShift(day)) { const first = days.find(onShift); if (first) setDay(first); }
-  }, [data]);
-  if (error) return <ErrorBox error={error} />;
-  if (!data) return <Loading />;
-  const objects = [...new Set(data.sessions.map((s) => s.object))];
-  const list = data.sessions.filter((s) => s.date === day && (obj === 'все' || s.object === obj));
-  const book = async (s) => {
-    try { const r = await api(`/sport/sessions/${s.id}/book`, { method: 'POST' }); toast(`Вы записаны: ${s.object}, ${short(s.date)} ${s.start}. Осталось мест: ${r.left}`); }
-    catch (e) { toast(e.message, 'error'); }
-    reload(); onChange();
-  };
-  const cancel = async (s) => {
-    try { await api(`/sport/bookings/${s.my_booking}`, { method: 'DELETE' }); toast('Запись отменена'); } catch (e) { toast(e.message, 'error'); }
-    reload(); onChange();
-  };
+function Panel({ className = '', children, ...rest }) { return <div className={'wk-panel ' + className} {...rest}>{children}</div>; }
+function Big({ kind = 'primary', icon, children, ...rest }) {
+  return <button className={'wk-btn ' + kind} {...rest}>{icon && <Icon name={icon} size={22} />}{children}</button>;
+}
+function Notice({ tone = '', icon, title, children }) {
+  return <div className={'wk-notice ' + tone}><Icon name={icon} size={24} /><div>{title && <b>{title}</b>}<span>{children}</span></div></div>;
+}
+function Info({ icon, label, value }) {
   return (
-    <>
-      <div className="card tight stack">
-        <span className="label-accent">{data.camp}</span>
-        <div className="days">
-          {days.map((d) => (
-            <button key={d} className={(d === day ? 'on ' : '') + (onShift(d) ? '' : 'off')} onClick={() => setDay(d)}>
-              <small>{wd(d)}</small><b>{d.slice(8)}</b>
-            </button>
-          ))}
-        </div>
-        {objects.length > 1 && (
-          <div style={{ overflowX: 'auto' }}>
-            <Tabs variant="underline" items={['все', ...objects].map((o) => ({ value: o, label: o === 'все' ? 'Все' : o }))} value={obj} onChange={setObj} />
-          </div>
-        )}
-      </div>
-      {!onShift(day) && <div className="note">{ru(day)} вы не на вахте, запись недоступна.</div>}
-      {list.length === 0 && <div className="muted" style={{ padding: 8 }}>В этот день занятий нет</div>}
-      {list.map((s) => {
-        const left = s.capacity - s.booked;
-        const full = left <= 0;
-        return (
-          <div key={s.id} className="card session stack">
-            <div className="row between start">
-              <div className="stack s">
-                <div className="time">{s.start}–{s.end}</div>
-                <div className="row wrap" style={{ gap: 8 }}><span style={{ fontWeight: 500 }}>{s.object}</span> <Tag>{s.type}</Tag></div>
-                <div className="caption">Инструктор: {s.instructor}</div>
-              </div>
-              {s.my_booking ? <Badge status="norma">Вы записаны</Badge> : full ? <Badge status="avariya">Мест нет</Badge> : <Badge status="pending">{left} {plural(left, 'место', 'места', 'мест')}</Badge>}
-            </div>
-            <Bar value={s.booked} max={s.capacity} kind={full ? 'full' : ''} />
-            <div className="caption">Записано <span className="num">{s.booked}</span> из <span className="num">{s.capacity}</span></div>
-            {s.my_booking
-              ? <Button variant="outline" onClick={() => cancel(s)}>Отменить запись</Button>
-              : <Button disabled={full || !s.onShift} onClick={() => book(s)}>{full ? 'Мест нет' : 'Записаться'}</Button>}
-          </div>
-        );
-      })}
-    </>
+    <div className="wk-info">
+      <span className="wk-info__ic"><Icon name={icon} size={22} /></span>
+      <div style={{ flex: 1, minWidth: 0 }}><small>{label}</small><b>{value}</b></div>
+    </div>
+  );
+}
+function Sheet({ onClose, children }) {
+  useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [onClose]);
+  return (
+    <div className="wk-sheet-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="wk-sheet"><div className="wk-sheet__grip" />{children}</div>
+    </div>
   );
 }
 
-function MyBookings({ list, reload, today }) {
-  const toast = useToast();
-  if (!list) return <Loading />;
-  if (!list.length) return <div className="card muted">Вы пока никуда не записаны. Откройте «Расписание».</div>;
-  return list.map((b) => (
-    <div key={b.id} className="card session stack">
-      <div className="row between start">
-        <div className="stack s">
-          <span className="label-caps">{wd(b.date)}, {short(b.date)}</span>
-          <div className="time">{b.start}–{b.end}</div>
-          <span style={{ fontWeight: 500 }}>{b.object}</span>
-        </div>
-        {b.attended === 1 ? <Badge status="norma">Посетил</Badge> : b.attended === 0 ? <Badge status="avariya">Не пришёл</Badge> : <Badge status="pending">Записан</Badge>}
-      </div>
-      {b.date >= today && b.attended == null && (
-        <Button variant="outline" onClick={async () => {
-          try { await api(`/sport/bookings/${b.id}`, { method: 'DELETE' }); toast('Запись отменена'); } catch (e) { toast(e.message, 'error'); }
-          reload();
-        }}>Отменить</Button>
-      )}
-    </div>
-  ));
+// Состояние вахты: на объекте / скоро заезд / дома
+function stayInfo(me) {
+  const c = me.current;
+  if (!c) return { status: 'home' };
+  if (c.check_in > me.today) return { status: 'upcoming', c };
+  const total = daysBetween(c.check_in, c.check_out);
+  const day = Math.min(total, daysBetween(c.check_in, me.today) + 1);
+  return { status: 'onSite', c, day, total };
 }
 
-function Home({ me }) {
-  const c = me.current;
-  if (!c) return <div className="card muted">Сейчас за вами не числится место в лагере. Оно появится после загрузки списка на вахту.</div>;
+// Электронный пропуск на ближайшую тренировку
+function PassCard({ b, me, onCancel }) {
+  const e = me.employee;
   return (
-    <>
-      <div className="card stack l">
-        <span className="label-caps">{c.check_in > me.today ? 'Следующая вахта' : 'Текущая вахта'}</span>
-        <div>
-          <div className="num" style={{ fontSize: 'var(--fs-number-1)', lineHeight: 1, fontWeight: 500 }}>{c.room}</div>
-          <div className="body-sm">комната · койка {c.bed}</div>
-        </div>
-        <div className="kpis" style={{ '--n': 2 }}>
-          <div className="kpi"><div className="v" style={{ fontSize: 'var(--fs-number-3)' }}>{ru(c.check_in)}</div><div className="l">заезд</div></div>
-          <div className="kpi"><div className="v" style={{ fontSize: 'var(--fs-number-3)' }}>{ru(c.check_out)}</div><div className="l">выезд</div></div>
-        </div>
-        <div className="body-sm">{c.camp}</div>
-      </div>
-      <div className="card stack">
-        <h3 className="card-title">Соседи по комнате</h3>
-        {me.roommates.length === 0 && <div className="muted body-sm">Никого</div>}
-        {me.roommates.map((r) => <div key={r.bed} className="row between body-sm" style={{ borderTop: '1px solid var(--line)', paddingTop: 8 }}><span>{r.name}</span><Tag variant={r.shift === 'Ночная' ? 'dark' : 'yellow'}>{r.shift}</Tag></div>)}
-      </div>
-    </>
+    <div className="wk-pass">
+      <div className="wk-pass__head"><span className="wk-cap">Электронный пропуск</span><i /><span className="wk-cross" /></div>
+      <h3>{b.object}</h3>
+      <div className="when">{dayLabel(b.date, me.today)} · {b.start}–{b.end}</div>
+      <div className="where">{b.object} · {b.camp}</div>
+      <div className="wk-pass__id"><b>№ {e.tab}</b><span>{e.name}</span></div>
+      <div className="hint">Назовите табельный номер инструктору на входе</div>
+      <Big kind="ghost-light" icon="x" onClick={onCancel}>Отменить запись</Big>
+      <div className="rule">Бесплатная отмена не позднее чем за 1 час до начала. После 3 неявок запись доступна только за сутки.</div>
+    </div>
+  );
+}
+
+function useCancel(reload) {
+  const toast = useToast();
+  const [ask, setAsk] = useState(null);
+  const sheet = ask && (
+    <Sheet onClose={() => setAsk(null)}>
+      <h3>Отменить запись?</h3>
+      <p style={{ fontSize: 18, fontWeight: 500, color: 'var(--tx)', marginBottom: 8 }}>{ask.object} · {ask.label}</p>
+      <p>Место освободится для других.</p>
+      <div className="wk-gap l" />
+      <Big kind="danger" onClick={async () => {
+        try { await api(`/sport/bookings/${ask.id}`, { method: 'DELETE' }); toast('Запись отменена'); } catch (e) { toast(e.message, 'error'); }
+        setAsk(null); reload();
+      }}>Да, отменить</Big>
+      <div className="wk-gap s" />
+      <Big kind="secondary" onClick={() => setAsk(null)}>Нет, оставить</Big>
+    </Sheet>
+  );
+  return [setAsk, sheet];
+}
+const bookingLabel = (b, today) => `${dayLabel(b.date, today)}, ${b.start}–${b.end}`;
+
+// ---------- Главная ----------
+function Home({ me, mine, reloadMine, go }) {
+  const e = me.employee;
+  const st = stayInfo(me);
+  const next = mine.find((b) => b.date > me.today || (b.date === me.today && b.end > nowHM()));
+  const [cancel, sheet] = useCancel(reloadMine);
+  const c = st.c;
+  const p = me.partner;
+  const wdFull = WEEKDAYS[new Date(me.today + 'T00:00:00Z').getUTCDay()];
+  return (
+    <div className="wk-page">
+      <div className="wk-top"><Logo dark={false} /><Icon name="wifi" size={20} /></div>
+      <h1 className="wk-title">Здравствуйте, {e.name.split(' ')[1] || e.name}</h1>
+      <p className="wk-sub">{wdFull[0].toUpperCase() + wdFull.slice(1)}, {dayMonth(me.today)}</p>
+
+      {st.status === 'home' && <><Notice tone="ok" icon="home" title="Вы сейчас дома">Место появится после загрузки списка на вахту. Закреплённая кровать сохраняется за вами.</Notice><div className="wk-gap" /></>}
+      {st.status === 'upcoming' && <><Notice icon="bus" title="Скоро заезд">Ваша вахта начинается {dayMonth(c.check_in)}. Место уже готово.</Notice><div className="wk-gap" /></>}
+      {st.status === 'onSite' && c.camp.includes('2700') && st.day <= 3 && (
+        <><Notice icon="mountain" title={`Высота 2700 м · день ${st.day} после заезда`}>Первые 3 дня лучше лёгкая нагрузка: растяжка, кардио без рывков. Пейте больше воды.</Notice><div className="wk-gap" /></>
+      )}
+
+      {c && (
+        <>
+          <div className="wk-pass">
+            <div className="wk-pass__head"><span className="wk-cap">Моя комната</span><i /><span className="wk-cross" /></div>
+            <div className="wk-pass__cells">
+              <div className="wk-pass__cell"><small>Корпус</small><b>{c.building}</b></div>
+              <span className="wk-pass__div" />
+              <div className="wk-pass__cell"><small>Комната</small><b>{c.room.split('-').slice(1).join('-') || c.room}</b></div>
+              <span className="wk-pass__div" />
+              <div className="wk-pass__cell"><small>Кровать</small><b>{c.bed.split('-').pop()}</b></div>
+            </div>
+            <div className="wk-pass__line" />
+            <div className="wk-pass__where">{c.camp} · {c.floor} этаж</div>
+            {c.source?.startsWith('import') && <div className="wk-pass__algo"><Icon name="sparkle" size={18} />Место подобрано системой по правилам заселения</div>}
+          </div>
+          <div className="wk-gap" />
+        </>
+      )}
+
+      <Panel style={{ padding: '10px 20px 14px' }}>
+        <Info icon={e.shift === 'Ночная' ? 'moon' : 'sun'} label="Смена" value={e.shift === 'Ночная' ? 'Ночная · 20:00–08:00' : 'Дневная · 08:00–20:00'} />
+        <Info icon="calendar" label="Вахта" value={c ? `${shortDate(c.check_in)} – ${shortDate(c.check_out)}${st.status === 'onSite' ? ` · День ${st.day} из ${st.total}` : ''}` : 'не назначена'} />
+        {st.status === 'onSite' && <div style={{ paddingLeft: 58, paddingBottom: 6 }}><div className="wk-load"><span style={{ width: `${(st.day / st.total) * 100}%` }} /></div></div>}
+        <Info icon="people" label="Сменщик" value={p ? `${p.name} — ${p.onSite ? `на вахте до ${shortDate(p.until)}` : p.next ? `дома, приедет ${shortDate(p.next)}` : 'дома'}` : 'пока не назначен'} />
+      </Panel>
+      <div className="wk-gap" />
+
+      {next ? (
+        <>
+          <PassCard b={next} me={me} onCancel={() => cancel({ ...next, label: bookingLabel(next, me.today) })} />
+          <div className="wk-gap s" />
+          <Big kind="secondary" icon="plus" onClick={() => go('sport')}>Записаться в спортзал</Big>
+        </>
+      ) : (
+        <Panel>
+          <div className="wk-cap">Ближайшая тренировка</div>
+          <div className="wk-gap s" />
+          <p style={{ fontSize: 17, color: 'var(--tx2)', margin: '0 0 16px' }}>Вы пока никуда не записаны</p>
+          <Big icon="sport" onClick={() => go('sport')}>Записаться в спортзал</Big>
+        </Panel>
+      )}
+      {sheet}
+    </div>
+  );
+}
+
+// ---------- Спорт ----------
+function Sport({ me, reloadMine }) {
+  const e = me.employee;
+  const toast = useToast();
+  const [dayI, setDayI] = useState(0);
+  const [onlyMine, setOnlyMine] = useState(true);
+  const [kind, setKind] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const { data, error, reload } = useApi('/sport/sessions' + qs({ from: me.today, to: addDays(me.today, 13) }));
+  const [cancel, sheet] = useCancel(() => { reload(); reloadMine(); });
+  const days = useMemo(() => (data ? [...new Set(data.sessions.filter((s) => s.onShift).map((s) => s.date))] : []), [data]);
+  if (error) return <ErrorBox error={error} />;
+  if (!data) return <Loading />;
+  const st = stayInfo(me);
+  const day = days[Math.min(dayI, days.length - 1)];
+  const objects = [...new Set(data.sessions.map((s) => s.object))];
+  const past = (s) => s.date === me.today && s.start <= nowHM();
+  const list = data.sessions.filter((s) => s.date === day && !past(s) && (!kind || s.object === kind) && (!onlyMine || fitsShift(s, e.shift)));
+  const weekLeft = Math.max(0, 4 - data.sessions.filter((s) => s.my_booking && s.date < addDays(me.today, 7)).length);
+
+  const book = async (s) => {
+    setConfirm(null);
+    try { const r = await api(`/sport/sessions/${s.id}/book`, { method: 'POST' }); toast(`Вы записаны. Осталось мест: ${r.left}`); }
+    catch (err) { toast(err.message, 'error'); }
+    reload(); reloadMine();
+  };
+
+  return (
+    <div className="wk-page" style={{ paddingTop: 20 }}>
+      <h1 className="wk-title">Спортзал и секции</h1>
+      <p className="wk-sub s">{data.camp} · {e.shift === 'Ночная' ? 'ночная смена' : 'дневная смена'}</p>
+      {days.length === 0 ? (
+        <Notice icon="clock" title="Запись откроется в первый день вахты">
+          Записаться можно только на дни, когда вы в лагере{st.c ? `: с ${dayMonth(st.c.check_in)}` : ''}.
+        </Notice>
+      ) : (
+        <>
+          <div className="wk-days">
+            {days.map((d, i) => (
+              <button key={d} className={'wk-day' + (d === day ? ' on' : '')} onClick={() => setDayI(i)}>
+                <small className={d === me.today ? 'today' : ''}>{d === me.today ? 'Сегодня' : wd(d)}</small><b>{+d.slice(8)}</b>
+              </button>
+            ))}
+          </div>
+          <div className="wk-gap s" />
+          <label className="wk-switch">
+            <Icon name="clock" size={24} /><span>Только удобное для моей смены</span>
+            <input type="checkbox" checked={onlyMine} onChange={(ev) => setOnlyMine(ev.target.checked)} /><i />
+          </label>
+          {objects.length > 1 && (
+            <>
+              <div className="wk-gap s" />
+              <div className="wk-chips">
+                {[null, ...objects].map((o) => <button key={o || 'all'} className={'wk-chip' + (kind === o ? ' on' : '')} onClick={() => setKind(o)}>{o || 'Все'}</button>)}
+              </div>
+            </>
+          )}
+          <div className="wk-gap s" />
+          <div className="wk-rules"><Icon name="info" size={22} />Лимит: до 4 записей в неделю · Вход в зал только в сменной обуви</div>
+          <div className="wk-gap s" />
+          {list.length === 0 && (
+            <Panel>
+              <p style={{ fontSize: 17, color: 'var(--tx2)', margin: '0 0 16px' }}>На этот день нет занятий, удобных для вашей смены</p>
+              <Big kind="secondary" onClick={() => setOnlyMine(false)}>Показать все занятия</Big>
+            </Panel>
+          )}
+          {list.map((s) => {
+            const free = s.capacity - s.booked;
+            const full = free <= 0;
+            const fits = fitsShift(s, e.shift);
+            return (
+              <Panel key={s.id} className={'wk-sess' + (s.my_booking ? ' ok' : '')} style={{ marginBottom: 12 }}>
+                <div className="wk-sess__top">
+                  <div><div className="time">{s.start}–{s.end}</div><div className="kind">{s.object}</div><div className="instr">Инструктор: {s.instructor}</div></div>
+                  <span className="wk-kind-ic"><Icon name={kindIcon(s.object)} size={28} /></span>
+                </div>
+                <div className={'places' + (full ? ' full' : '')}>{full ? 'Мест нет' : `Свободно ${free} из ${s.capacity}`}</div>
+                <div className={'wk-load' + (full ? ' full' : '')}><span style={{ width: `${Math.min(100, (s.booked / s.capacity) * 100)}%` }} /></div>
+                <div className={'wk-fit' + (fits ? '' : ' warn')}><Icon name={fits ? 'check' : 'clock'} size={20} />{fits ? 'Удобно для вашей смены' : 'Во время вашей смены'}</div>
+                {s.my_booking ? (
+                  <>
+                    <div className="wk-booked"><Icon name="checkc" size={26} />Вы записаны</div>
+                    <Big kind="danger" onClick={() => cancel({ id: s.my_booking, object: s.object, label: bookingLabel(s, me.today) })}>Отменить</Big>
+                  </>
+                ) : (
+                  <Big icon="plus" disabled={full} onClick={() => setConfirm(s)}>{full ? 'Мест нет' : 'Записаться'}</Big>
+                )}
+              </Panel>
+            );
+          })}
+        </>
+      )}
+      {confirm && (
+        <Sheet onClose={() => setConfirm(null)}>
+          <h3>Записаться: {confirm.object}?</h3>
+          <p style={{ fontSize: 18, fontWeight: 500, color: 'var(--accent)', marginBottom: 8 }}>После этого останется записей на неделю: {Math.max(0, weekLeft - 1)}</p>
+          <div className="row2"><span>Когда</span><b>{bookingLabel(confirm, me.today)}</b></div>
+          <div className="row2"><span>Где</span><b>{confirm.object}</b></div>
+          <div className="row2"><span>Мест</span><b>Свободно {confirm.capacity - confirm.booked} из {confirm.capacity}</b></div>
+          {!fitsShift(confirm, e.shift) && <><div className="wk-gap s" /><Notice icon="clock">Занятие идёт во время вашей смены. Проверьте, что вас отпустят.</Notice></>}
+          <div className="wk-gap l" />
+          <Big onClick={() => book(confirm)}>Да, записаться</Big>
+          <div className="wk-gap s" />
+          <Big kind="secondary" onClick={() => setConfirm(null)}>Отмена</Big>
+        </Sheet>
+      )}
+      {sheet}
+    </div>
+  );
+}
+
+// ---------- Мои записи ----------
+function Bookings({ me, mine, reloadMine, go }) {
+  const [cancel, sheet] = useCancel(reloadMine);
+  const list = mine.filter((b) => b.date > me.today || (b.date === me.today && b.end > nowHM()));
+  const [show, setShow] = useState(null);
+  const pass = list.find((b) => b.id === show?.id) || list[0];
+  return (
+    <div className="wk-page" style={{ paddingTop: 20 }}>
+      <h1 className="wk-title">Мои записи</h1>
+      <div className="wk-gap" />
+      {list.length === 0 ? (
+        <Panel className="wk-empty">
+          <Icon name="calcheck" size={56} />
+          <b>Записей пока нет</b>
+          <p>Выберите тренировку — это займёт меньше минуты</p>
+          <Big icon="sport" onClick={() => go('sport')}>Выбрать тренировку</Big>
+        </Panel>
+      ) : (
+        <>
+          <PassCard b={pass} me={me} onCancel={() => cancel({ ...pass, label: bookingLabel(pass, me.today) })} />
+          <div className="wk-gap l" />
+          <div className="wk-cap">Предстоящие</div>
+          <div style={{ height: 10 }} />
+          {list.map((b) => (
+            <Panel key={b.id} style={{ padding: 16, marginBottom: 12 }}>
+              <div className="wk-tile__row">
+                <span className="wk-kind-ic"><Icon name={kindIcon(b.object)} size={28} /></span>
+                <div><b>{b.object}</b><span>{dayLabel(b.date, me.today)} · {b.start}–{b.end}</span><em>Вы записаны</em></div>
+              </div>
+              <div className="wk-btns">
+                <Big kind="secondary" icon="user" onClick={() => { setShow(b); scrollTo({ top: 0, behavior: 'smooth' }); }}>Пропуск</Big>
+                <Big kind="danger" onClick={() => cancel({ ...b, label: bookingLabel(b, me.today) })}>Отменить</Big>
+              </div>
+            </Panel>
+          ))}
+        </>
+      )}
+      <p className="wk-note">Правила: до 4 записей в неделю · отмена не позже чем за 1 час · после 3 неявок запись только за сутки</p>
+      {sheet}
+    </div>
+  );
+}
+
+// ---------- Профиль ----------
+function Choice({ title, hint, value, options, onChange }) {
+  return (
+    <div>
+      <div className="wk-cap">{title}</div>
+      <div className="wk-choice">{options.map(([v, l]) => <button key={v} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>{l}</button>)}</div>
+      {hint && <div className="wk-hint">{hint}</div>}
+    </div>
+  );
+}
+
+function Profile({ me, theme, setTheme, scale, setScale }) {
+  const e = me.employee;
+  const initials = e.name.split(' ').slice(0, 2).map((x) => x[0]).join('');
+  return (
+    <div className="wk-page" style={{ paddingTop: 20 }}>
+      <h1 className="wk-title">Профиль</h1>
+      <div className="wk-gap" />
+      <Panel className="wk-prof">
+        <span className="wk-avatar">{initials}</span>
+        <div><b>{e.name}</b><div className="tab">Таб. № {e.tab}</div><div className="pos">{e.position} · {e.dept}</div></div>
+      </Panel>
+      <div className="wk-gap l" />
+      <Choice title="Размер текста" value={scale} onChange={setScale} options={[[1, 'Обычный'], [1.15, 'Крупный'], [1.3, 'Очень крупный']]} />
+      <div className="wk-gap" />
+      <Choice title="Оформление" value={theme} onChange={setTheme} hint="«По смене»: ночной смене — тёмное, чтобы не слепило перед работой"
+        options={[['auto', 'По смене'], ['light', 'Светлое'], ['dark', 'Тёмное']]} />
+      <div className="wk-gap l" />
+      <Panel className="wk-help">
+        <Icon name="help" size={28} />
+        <div><b>Вопросы по заселению</b><span>Комендант лагеря · кабинет на 1 этаже П1 · внутр. 1-20</span></div>
+      </Panel>
+      <div className="wk-gap l" />
+      <Big kind="danger" icon="logout" onClick={() => { auth.clear(); location.href = '/'; }}>Выйти</Big>
+      <div className="wk-server"><Icon name="wifi" size={18} />Сервер лагеря: на связи</div>
+    </div>
   );
 }
