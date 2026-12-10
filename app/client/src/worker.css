@@ -72,10 +72,11 @@
 .wk-pass h3 { font-size: 26px; line-height: 1.15; font-weight: 400; margin: 16px 0 6px; }
 .wk-pass .when { font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -0.44px; font-feature-settings: 'tnum'; }
 .wk-pass .where { font-size: 16px; line-height: 1.35; color: var(--corp-light-gray); margin-top: 4px; }
-.wk-pass__id { text-align: center; margin: 18px 0 0; padding: 18px 12px 14px; border-radius: 16px; background: #FFFFFF; color: #000000; }
-.wk-pass__id b { display: block; font-size: 44px; line-height: 1; font-weight: 500; letter-spacing: -0.88px; font-feature-settings: 'tnum'; }
-.wk-pass__id span { display: block; font-size: 17px; margin-top: 6px; }
-.wk-pass .hint { font-size: 15px; line-height: 1.35; color: var(--corp-light-gray); text-align: center; margin: 10px 0 18px; }
+.wk-pass__qr { appearance: none; display: block; margin: 18px auto 0; padding: 12px; border: 0; border-radius: 16px; background: #FFFFFF; cursor: pointer; }
+.wk-pass__tab { text-align: center; margin-top: 14px; font-size: 44px; line-height: 1; font-weight: 500; letter-spacing: -0.88px; font-feature-settings: 'tnum'; }
+.wk-pass__name { text-align: center; margin-top: 4px; font-size: 17px; }
+.wk-qrbig { width: max-content; margin: 20px auto 16px; padding: 16px; border-radius: 20px; background: #FFFFFF; }
+.wk-pass .hint { font-size: 15px; line-height: 1.35; color: var(--corp-light-gray); text-align: center; margin: 4px 0 18px; }
 .wk-pass .rule { font-size: 14px; line-height: 1.4; color: var(--corp-light-gray); margin-top: 10px; }
 
 /* InfoRow: квадрат 44 с иконкой, подпись 15, значение 18/500 */

@@ -46,6 +46,7 @@ const P = {
   mountain: <><path d="M3 20l6.5-11 4 6.5 2.5-4L21 20z" /><path d="M8 11.5l1.5 1.5 1.5-1.5" /></>,
   help: <><path d="M4 14v-2a8 8 0 0 1 16 0v2" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /><path d="M19 20c0 1.1-2 2-5 2" /></>,
   checkc: <><circle cx="12" cy="12" r="9" /><path d="M8 12.2l2.7 2.7L16 9.6" /></>,
+  qr: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20v1M20 14h1" /></>,
   circle: <circle cx="12" cy="12" r="7" />,
   verified: <><path d="M12 2.5l2.3 1.7 2.8-.2.9 2.7 2.3 1.6-.9 2.7.9 2.7-2.3 1.6-.9 2.7-2.8-.2L12 21.5l-2.3-1.7-2.8.2-.9-2.7-2.3-1.6.9-2.7-.9-2.7 2.3-1.6.9-2.7 2.8.2z" /><path d="M8.5 12l2.4 2.4 4.6-4.8" /></>,
   warning:<><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /><path d="M12 9v4M12 17h.01" /></>,

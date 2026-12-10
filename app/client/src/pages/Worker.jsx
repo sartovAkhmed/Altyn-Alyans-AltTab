@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, auth, qs, wd, addDays } from '../api.js';
 import { useApi, Loading, ErrorBox, useToast, Logo, Icon } from '../ui.jsx';
 import { Button } from '../ds/index.js';
+import { QrCode } from '../qr.jsx';
 import '../worker.css';
 
 // Шапка для экранов инструктора (используется в Instructor.jsx)
@@ -105,7 +106,10 @@ function stayInfo(me) {
 }
 
 // Электронный пропуск на ближайшую тренировку
-function PassCard({ b, me, onCancel }) {
+// Содержимое QR — как во Flutter: метка системы, табельный номер, занятие
+const qrValue = (tab, b) => `ALTYN|${tab}|${b.session}`;
+
+function PassCard({ b, me, onCancel, onQr }) {
   const e = me.employee;
   return (
     <div className="wk-pass">
@@ -113,8 +117,10 @@ function PassCard({ b, me, onCancel }) {
       <h3>{b.object}</h3>
       <div className="when">{dayLabel(b.date, me.today)} · {b.start}–{b.end}</div>
       <div className="where">{b.object} · {b.camp}</div>
-      <div className="wk-pass__id"><b>№ {e.tab}</b><span>{e.name}</span></div>
-      <div className="hint">Назовите табельный номер инструктору на входе</div>
+      <button className="wk-pass__qr" aria-label="Открыть QR-код крупно" onClick={onQr}><QrCode value={qrValue(e.tab, b)} size={196} /></button>
+      <div className="wk-pass__tab">№ {e.tab}</div>
+      <div className="wk-pass__name">{e.name}</div>
+      <div className="hint">Покажите этот код инструктору на входе</div>
       <Big kind="ghost-light" icon="x" onClick={onCancel}>Отменить запись</Big>
       <div className="rule">Бесплатная отмена не позднее чем за 1 час до начала. После 3 неявок запись доступна только за сутки.</div>
     </div>
@@ -140,6 +146,22 @@ function useCancel(reload) {
   );
   return [setAsk, sheet];
 }
+function useQr(me) {
+  const [b, setB] = useState(null);
+  const e = me.employee;
+  const sheet = b && (
+    <Sheet onClose={() => setB(null)}>
+      <h3 style={{ textAlign: 'center', marginBottom: 4 }}>{b.object}</h3>
+      <p style={{ textAlign: 'center', fontSize: 18 }}>{dayLabel(b.date, me.today)} · {b.start}–{b.end}</p>
+      <div className="wk-qrbig"><QrCode value={qrValue(e.tab, b)} size={240} /></div>
+      <p style={{ textAlign: 'center', fontSize: 17, fontWeight: 500, color: 'var(--tx)' }}>{e.name} · Таб. № {e.tab}</p>
+      <p style={{ textAlign: 'center', fontSize: 16, color: 'var(--muted)', marginTop: 4 }}>Покажите этот код инструктору на входе</p>
+      <div className="wk-gap l" />
+      <Big kind="dark" onClick={() => setB(null)}>OK</Big>
+    </Sheet>
+  );
+  return [setB, sheet];
+}
 const bookingLabel = (b, today) => `${dayLabel(b.date, today)}, ${b.start}–${b.end}`;
 
 // ---------- Главная ----------
@@ -148,6 +170,7 @@ function Home({ me, mine, reloadMine, go }) {
   const st = stayInfo(me);
   const next = mine.find((b) => b.date > me.today || (b.date === me.today && b.end > nowHM()));
   const [cancel, sheet] = useCancel(reloadMine);
+  const [showQr, qrSheet] = useQr(me);
   const c = st.c;
   const p = me.partner;
   const wdFull = WEEKDAYS[new Date(me.today + 'T00:00:00Z').getUTCDay()];
@@ -192,7 +215,7 @@ function Home({ me, mine, reloadMine, go }) {
 
       {next ? (
         <>
-          <PassCard b={next} me={me} onCancel={() => cancel({ ...next, label: bookingLabel(next, me.today) })} />
+          <PassCard b={next} me={me} onQr={() => showQr(next)} onCancel={() => cancel({ ...next, label: bookingLabel(next, me.today) })} />
           <div className="wk-gap s" />
           <Big kind="secondary" icon="plus" onClick={() => go('sport')}>Записаться в спортзал</Big>
         </>
@@ -204,7 +227,7 @@ function Home({ me, mine, reloadMine, go }) {
           <Big icon="sport" onClick={() => go('sport')}>Записаться в спортзал</Big>
         </Panel>
       )}
-      {sheet}
+      {sheet}{qrSheet}
     </div>
   );
 }
@@ -324,8 +347,8 @@ function Sport({ me, reloadMine }) {
 function Bookings({ me, mine, reloadMine, go }) {
   const [cancel, sheet] = useCancel(reloadMine);
   const list = mine.filter((b) => b.date > me.today || (b.date === me.today && b.end > nowHM()));
-  const [show, setShow] = useState(null);
-  const pass = list.find((b) => b.id === show?.id) || list[0];
+  const [showQr, qrSheet] = useQr(me);
+  const pass = list[0];
   return (
     <div className="wk-page" style={{ paddingTop: 20 }}>
       <h1 className="wk-title">Мои записи</h1>
@@ -339,7 +362,7 @@ function Bookings({ me, mine, reloadMine, go }) {
         </Panel>
       ) : (
         <>
-          <PassCard b={pass} me={me} onCancel={() => cancel({ ...pass, label: bookingLabel(pass, me.today) })} />
+          <PassCard b={pass} me={me} onQr={() => showQr(pass)} onCancel={() => cancel({ ...pass, label: bookingLabel(pass, me.today) })} />
           <div className="wk-gap l" />
           <div className="wk-cap">Предстоящие</div>
           <div style={{ height: 10 }} />
@@ -350,7 +373,7 @@ function Bookings({ me, mine, reloadMine, go }) {
                 <div><b>{b.object}</b><span>{dayLabel(b.date, me.today)} · {b.start}–{b.end}</span><em>Вы записаны</em></div>
               </div>
               <div className="wk-btns">
-                <Big kind="secondary" icon="user" onClick={() => { setShow(b); scrollTo({ top: 0, behavior: 'smooth' }); }}>Пропуск</Big>
+                <Big kind="secondary" icon="qr" onClick={() => showQr(b)}>QR</Big>
                 <Big kind="danger" onClick={() => cancel({ ...b, label: bookingLabel(b, me.today) })}>Отменить</Big>
               </div>
             </Panel>
@@ -358,7 +381,7 @@ function Bookings({ me, mine, reloadMine, go }) {
         </>
       )}
       <p className="wk-note">Правила: до 4 записей в неделю · отмена не позже чем за 1 час · после 3 неявок запись только за сутки</p>
-      {sheet}
+      {sheet}{qrSheet}
     </div>
   );
 }
