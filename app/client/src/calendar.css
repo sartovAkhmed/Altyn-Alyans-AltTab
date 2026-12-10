@@ -67,3 +67,13 @@
 .tl-run-link:hover { text-decoration: underline; }
 @keyframes tl-grow { from { transform: scaleX(.2); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tl-bar { animation: none; } }
+
+/* Телефон: кнопки периода переносятся, сетка занимает почти весь экран и прокручивается пальцем */
+@media (max-width: 640px) {
+  .tl-controls .row { flex-wrap: wrap; width: 100%; }
+  .tl-date { flex: 1; min-width: 0; height: 40px; }
+  .tl-range { width: 100%; }
+  .tl-scroll { height: 72vh; min-height: 320px; border-radius: 20px; -webkit-overflow-scrolling: touch; }
+  .tl-legend { gap: 6px 14px; font-size: 12px; }
+  .tl-hint { display: none; }
+}

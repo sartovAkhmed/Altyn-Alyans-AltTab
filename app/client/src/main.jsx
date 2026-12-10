@@ -7,7 +7,7 @@ import './brand/colors_and_type.css';
 import './styles.css';
 import './admin.css';
 import { auth, api, ru } from './api.js';
-import { Logo, Icon, ToastProvider, useApi } from './ui.jsx';
+import { Logo, Icon, ToastProvider, useApi, ExitButton } from './ui.jsx';
 import { Badge, Button, Checkbox, Cross, FileUploader, Input, Tabs, Tag, StatCard, SectionTitle } from './ds/index.js';
 import Login from './pages/Login.jsx';
 import Overview from './pages/Overview.jsx';
@@ -64,8 +64,23 @@ function Shell({ children }) {
   const u = auth.user;
   const { pathname } = useLocation();
   const pending = useApi('/pending', [pathname]).data?.length || 0;
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { document.body.classList.toggle('ad-lock', open); return () => document.body.classList.remove('ad-lock'); }, [open]);
+  const current = SECTIONS.find(([to]) => (to === '/' ? pathname === '/' : pathname.startsWith(to)))?.[1] || 'Обзор';
   return (
-    <div className="ad-shell">
+    <div className={'ad-shell' + (open ? ' menu-open' : '')}>
+      {/* Телефон: верхняя панель с кнопкой меню */}
+      <header className="ad-top">
+        <a href="/" aria-label="На главную" className="ad-top__logo"><Logo dark={false} /></a>
+        <span className="ad-top__title">{current}</span>
+        {pending > 0 && <span className="ad-top__badge" aria-label={'Без места: ' + pending}>{pending}</span>}
+        <ExitButton className="ad-top__exit" />
+        <button className="ad-top__menu" aria-label={open ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name={open ? 'x' : 'menu'} size={24} />
+        </button>
+      </header>
+      <div className="ad-scrim" onClick={() => setOpen(false)} aria-hidden="true" />
       <aside className="ad-side">
         <div className="ad-side__brand">
           <a href="/" aria-label="На главную"><Logo dark={false} /></a>
@@ -83,8 +98,8 @@ function Shell({ children }) {
           <div className="ad-user">
             <span className="ad-user__av">К</span>
             <div className="ad-user__txt"><b>Комендант</b><DemoDate /></div>
-            <button className="ad-out" aria-label="Выйти" title="Выйти" onClick={() => { auth.clear(); location.href = '/'; }}><Icon name="logout" size={18} /></button>
           </div>
+          <ExitButton className="ad-exit" />
           <span className="ad-online">Сервер лагеря · на связи</span>
         </div>
       </aside>

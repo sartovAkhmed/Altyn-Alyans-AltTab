@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, auth, qs, wd, short, ru, addDays } from '../api.js';
-import { useApi, Loading, ErrorBox, useToast, Icon, Logo, PageTitle, Bar, DateNav } from '../ui.jsx';
+import { useApi, Loading, ErrorBox, useToast, Icon, Logo, PageTitle, Bar, DateNav, ExitButton } from '../ui.jsx';
 import { MobileHead } from './Worker.jsx';
 import { Badge, Button, Input, SectionTitle, Tabs } from '../ds/index.js';
 
@@ -72,7 +72,7 @@ function InstructorDesktop() {
           <div className="spacer" />
           <div className="header-user">
             <span className="nowrap">{auth.user?.name}</span>
-            <Button variant="icon" onDark aria-label="Выйти" title="Выйти" onClick={() => { auth.clear(); location.href = '/'; }}><Icon name="logout" size={18} /></Button>
+            <ExitButton dark />
           </div>
         </div>
       </header>

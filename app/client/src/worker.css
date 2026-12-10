@@ -225,3 +225,7 @@
 @media (prefers-reduced-motion: reduce) {
   .wk *, .wk *::before, .wk *::after, .wk-body .toast { animation: none !important; transition: none !important; }
 }
+
+/* Заголовок вкладки с кнопкой выхода справа */
+.wk-titlebar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wk-titlebar .wk-title { min-width: 0; }

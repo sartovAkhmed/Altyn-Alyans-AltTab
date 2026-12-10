@@ -96,7 +96,7 @@ export function Table({ columns, cols, rows, empty = 'Пока пусто', onRo
       {rows.length === 0 && <div className="ad-table__empty">{empty}</div>}
       {rows.map((r, i) => (
         <div key={r.key ?? i} className={'ad-table__row' + (onRow ? ' link' : '')} style={tpl} onClick={onRow ? () => onRow(i) : undefined}>
-          {(r.cells || r).map((c, k) => <div key={k}>{c}</div>)}
+          {(r.cells || r).map((c, k) => <div key={k} className="ad-td" data-l={typeof columns[k] === 'string' ? columns[k] : undefined}>{c}</div>)}
         </div>
       ))}
     </div>

@@ -246,3 +246,14 @@ body .aa-tab { white-space: nowrap; }
   .print-only { display: table; }
   .print-only td { height: 28px; }
 }
+
+/* Кнопка «Выйти» из демо-аккаунта — во всех кабинетах одинаковая */
+.exit-btn { appearance: none; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 14px 0 12px;
+  border-radius: 999px; border: 1px solid var(--corp-gray-300); background: var(--corp-white); color: var(--corp-black);
+  font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap; transition: background 180ms ease, border-color 180ms ease, transform 120ms ease; }
+.exit-btn:hover { background: var(--corp-gray-100); border-color: var(--corp-dark-gray); }
+.exit-btn:active { transform: scale(.97); }
+.exit-btn svg { color: var(--corp-dark-gray); }
+.exit-btn.dark { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.28); color: var(--corp-white); }
+.exit-btn.dark:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.5); }
+.exit-btn.dark svg { color: var(--corp-yellow); }

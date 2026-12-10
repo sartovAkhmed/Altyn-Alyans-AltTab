@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { api } from './api.js';
+import { api, auth } from './api.js';
 import { Button, Cross } from './ds/index.js';
 
 // Официальный логотип из дизайн-системы. Не перерисовываем и не перекрашиваем:
@@ -14,6 +14,7 @@ const P = {
   right: <path d="M9 18l6-6-6-6" />,
   arrow: <><path d="M7 17L17 7" /><path d="M8 7h9v9" /></>,
   x: <><path d="M18 6L6 18" /><path d="M6 6l12 12" /></>,
+  menu: <><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></>,
   check: <path d="M20 6L9 17l-5-5" />,
   calendar: <><rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
   list: <><path d="M9 6h12M9 12h12M9 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
@@ -160,5 +161,15 @@ export function DateNav({ date, setDate, addDays }) {
       <input type="date" className="aa-input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ width: 170, height: 44 }} />
       <Button variant="outline" size="small" aria-label="Следующий день" onClick={() => setDate(addDays(date, 1))}><Icon name="right" size={18} /></Button>
     </div>
+  );
+}
+
+// Заметная кнопка выхода из демо-аккаунта: одна и та же во всех кабинетах
+export function ExitButton({ dark = false, className = '' }) {
+  return (
+    <button type="button" className={'exit-btn' + (dark ? ' dark' : '') + (className ? ' ' + className : '')} title="Выйти и выбрать другой демо-аккаунт"
+      onClick={() => { auth.clear(); location.href = '/'; }}>
+      <Icon name="logout" size={18} /><span>Выйти</span>
+    </button>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, auth, qs, wd, addDays } from '../api.js';
-import { useApi, Loading, ErrorBox, useToast, Logo, Icon } from '../ui.jsx';
+import { useApi, Loading, ErrorBox, useToast, Logo, Icon, ExitButton } from '../ui.jsx';
 import { Button } from '../ds/index.js';
 import { QrCode } from '../qr.jsx';
 import '../worker.css';
@@ -11,7 +11,7 @@ export function MobileHead({ title, sub, children }) {
     <header className="m-head">
       <div className="row between">
         <Logo />
-        <Button variant="icon" onDark aria-label="Выйти" onClick={() => { auth.clear(); location.href = '/'; }}><Icon name="logout" size={18} /></Button>
+        <ExitButton dark />
       </div>
       <div className="stack s" style={{ marginTop: 'var(--sp-8)' }}>
         <span className="label-caps" style={{ color: 'var(--corp-yellow)' }}>{sub}</span>
@@ -183,7 +183,7 @@ function Home({ me, mine, reloadMine, go }) {
   const wdFull = WEEKDAYS[new Date(me.today + 'T00:00:00Z').getUTCDay()];
   return (
     <div className="wk-page">
-      <div className="wk-top"><Logo dark={false} /><Icon name="wifi" size={20} /></div>
+      <div className="wk-top"><Logo dark={false} /><div className="row" style={{ gap: 12 }}><Icon name="wifi" size={20} /><ExitButton /></div></div>
       <h1 className="wk-title">Здравствуйте, {e.name.split(' ')[1] || e.name}</h1>
       <p className="wk-sub">{wdFull[0].toUpperCase() + wdFull.slice(1)}, {dayMonth(me.today)}</p>
 
@@ -270,7 +270,7 @@ function Sport({ me, reloadMine, sport }) {
 
   return (
     <div className="wk-page" style={{ paddingTop: 20 }}>
-      <h1 className="wk-title">Спортзал и секции</h1>
+      <div className="wk-titlebar"><h1 className="wk-title">Спортзал и секции</h1><ExitButton /></div>
       <p className="wk-sub s">{data.camp} · {e.shift === 'Ночная' ? 'ночная смена' : 'дневная смена'}</p>
       {days.length === 0 ? (
         <Notice icon="clock" title="Запись откроется в первый день вахты">
@@ -363,7 +363,7 @@ function Bookings({ me, mine, reloadMine, go }) {
   const pass = list[0];
   return (
     <div className="wk-page" style={{ paddingTop: 20 }}>
-      <h1 className="wk-title">Мои записи</h1>
+      <div className="wk-titlebar"><h1 className="wk-title">Мои записи</h1><ExitButton /></div>
       <div className="wk-gap" />
       {list.length === 0 ? (
         <Panel className="wk-empty">
@@ -415,7 +415,7 @@ function Profile({ me, theme, setTheme, scale, setScale }) {
   const initials = e.name.split(' ').slice(0, 2).map((x) => x[0]).join('');
   return (
     <div className="wk-page" style={{ paddingTop: 20 }}>
-      <h1 className="wk-title">Профиль</h1>
+      <div className="wk-titlebar"><h1 className="wk-title">Профиль</h1><ExitButton /></div>
       <div className="wk-gap" />
       <Panel className="wk-prof">
         <span className="wk-avatar">{initials}</span>
