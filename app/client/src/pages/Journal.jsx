@@ -1,6 +1,6 @@
-import { useApi, Loading, ErrorBox, PageTitle, Icon } from '../ui.jsx';
-import { Button, Tag } from '../ds/index.js';
+import { useApi, Loading, ErrorBox } from '../ui.jsx';
 import { auth } from '../api.js';
+import { AdminPage, Btn, Cell, Pill, Table } from '../admin.jsx';
 
 export default function Journal() {
   const { data, error } = useApi('/audit');
@@ -16,21 +16,18 @@ export default function Journal() {
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
   return (
-    <div className="stack l">
-      <PageTitle no="07" label="Прозрачность" title="Журнал действий"
-        lead="Каждая загрузка, ручное переселение и действие в обход правил записывается."
-        side={<Button variant="inverted" icon={<Icon name="download" size={18} />} onClick={download}>Выгрузить проживающих в Excel</Button>} />
-      <div className="card line scroll">
-        <table className="table">
-          <thead><tr><th>Время</th><th>Кто</th><th>Действие</th><th>Подробности</th></tr></thead>
-          <tbody>
-            {data.map((a) => (
-              <tr key={a.id}><td className="nowrap muted num">{a.ts.slice(0, 19).replace('T', ' ')}</td><td>{a.user}</td><td className="nowrap"><Tag variant={a.details.includes('обход') ? 'orange' : 'soft'}>{a.action}</Tag></td><td>{a.details}</td></tr>
-            ))}
-            {data.length === 0 && <tr><td colSpan="4" className="muted">Пока пусто</td></tr>}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <AdminPage title="Журнал" subtitle="Кто, что и когда изменил. Исключения из правил — с причиной."
+      actions={<Btn kind="dark" icon="download" onClick={download}>Выгрузить проживающих в Excel</Btn>}>
+      <Table columns={['Время', 'Кто', 'Действие', 'Подробности']} cols={[2, 2, 3, 6]}
+        rows={data.map((a) => ({
+          key: a.id,
+          cells: [
+            <Cell num sub={a.ts.slice(0, 10).split('-').reverse().join('.')}>{a.ts.slice(11, 16)}</Cell>,
+            <Cell strong>{a.user}</Cell>,
+            <Pill tone={a.details.includes('обход') ? 'avariya' : 'gray'}>{a.action}</Pill>,
+            <Cell tone={a.details ? '' : 'light'}>{a.details || '—'}</Cell>,
+          ],
+        }))} />
+    </AdminPage>
   );
 }

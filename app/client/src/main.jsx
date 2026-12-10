@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import '@fontsource/lato/400.css';
 import '@fontsource/lato/700.css';
 import './brand/colors_and_type.css';
 import './styles.css';
+import './admin.css';
 import { auth, api, ru } from './api.js';
 import { Logo, Icon, ToastProvider, useApi } from './ui.jsx';
 import { Badge, Button, Checkbox, Cross, FileUploader, Input, Tabs, Tag, StatCard, SectionTitle } from './ds/index.js';
@@ -16,6 +17,7 @@ import Pending from './pages/Pending.jsx';
 import Guests from './pages/Guests.jsx';
 import SportAdmin from './pages/SportAdmin.jsx';
 import Journal from './pages/Journal.jsx';
+import Rules from './pages/Rules.jsx';
 import Worker from './pages/Worker.jsx';
 import Instructor from './pages/Instructor.jsx';
 
@@ -30,65 +32,62 @@ function DsStyles() {
 }
 
 export const SECTIONS = [
-  ['/', 'Обзор'], ['/import', 'Загрузка вахты'], ['/map', 'Шахматка'], ['/pending', 'Очередь'],
-  ['/guests', 'Гости'], ['/sport', 'Спорт'], ['/journal', 'Журнал'],
+  ['/', 'Обзор', 'dashboard'], ['/import', 'Пересменка', 'file'], ['/map', 'Номерной фонд', 'door'], ['/pending', 'Без места', 'queue'],
+  ['/guests', 'Гости', 'luggage'], ['/sport', 'Спорт', 'sport'], ['/rules', 'Правила', 'rule'], ['/journal', 'Журнал', 'history'],
 ];
 
+const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+
+// Дата и время в карточке коменданта; по нажатию — смена демо-даты системы
 function DemoDate() {
   const { data } = useApi('/me');
   const [edit, setEdit] = useState(false);
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(id); }, []);
   if (!data) return null;
+  const [, mo, d] = data.today.split('-');
+  const hm = now.toTimeString().slice(0, 5);
   return edit ? (
-    <span className="date-chip" style={{ display: 'inline-flex', alignItems: 'center' }}>
+    <span className="ad-user__date">
       <input type="date" defaultValue={data.today} autoFocus onBlur={() => setEdit(false)}
         onChange={async (e) => { if (e.target.value) { await api('/today', { method: 'PUT', body: { today: e.target.value } }); location.reload(); } }} />
     </span>
   ) : (
-    <button className="date-chip" title="Демо: сменить текущую дату системы" onClick={() => setEdit(true)}>Сегодня <span className="num">{ru(data.today)}</span></button>
+    <button className="ad-user__date" title="Демо: сменить текущую дату системы" onClick={() => setEdit(true)}>{+d} {MONTHS_GEN[mo - 1]}, {hm}</button>
   );
 }
 
-// Строка-разметка под шапкой, как колонтитул страниц гайдлайна
-function Strip() {
-  const { pathname } = useLocation();
-  const i = Math.max(0, SECTIONS.findIndex(([to]) => to === pathname));
-  const items = [
-    ['Вахтовые лагеря', ''], [`Раздел ${String(i + 1).padStart(2, '0')}`, ''], [SECTIONS[i][1], 'opt'], ['Месторождение Джеруй', 'opt'], ['Альянс Алтын', ''],
-  ];
-  return (
-    <div className="strip" aria-hidden="true">
-      {items.map(([t, c], k) => (
-        <div className={'strip-item ' + c} key={k}>
-          {k > 0 && <span className="strip-line" />}
-          <Cross bg="transparent" color="black" size="sm" />
-          <span className="strip-label">{t}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
+// Боковое меню, как в десктопной Flutter-версии (admin_shell.dart)
 function Shell({ children }) {
   const u = auth.user;
+  const { pathname } = useLocation();
+  const pending = useApi('/pending', [pathname]).data?.length || 0;
   return (
-    <>
-      <header className="header">
-        <div className="header-in">
-          <a href="/" aria-label="На главную"><Logo /></a>
-          <nav className="nav">
-            {SECTIONS.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
-          </nav>
-          <div className="spacer" />
-          <div className="header-user">
-            <DemoDate />
-            <span className="nowrap">{u?.name}</span>
-            <Button variant="icon" onDark aria-label="Выйти" title="Выйти" onClick={() => { auth.clear(); location.href = '/'; }}><Icon name="logout" size={18} /></Button>
-          </div>
+    <div className="ad-shell">
+      <aside className="ad-side">
+        <div className="ad-side__brand">
+          <a href="/" aria-label="На главную"><Logo dark={false} /></a>
+          <span className="ad-label gray">Вахтовые лагеря · Джеруй</span>
         </div>
-      </header>
-      <Strip />
-      <main className="page">{children}</main>
-    </>
+        <nav className="ad-nav">
+          {SECTIONS.map(([to, label, icon]) => (
+            <NavLink key={to} to={to} end={to === '/'}>
+              <Icon name={icon} size={22} />{label}
+              {to === '/pending' && pending > 0 && <span className="count">{pending}</span>}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="ad-side__foot">
+          <div className="ad-user">
+            <span className="ad-user__av">К</span>
+            <div className="ad-user__txt"><b>Комендант</b><DemoDate /></div>
+            <button className="ad-out" aria-label="Выйти" title="Выйти" onClick={() => { auth.clear(); location.href = '/'; }}><Icon name="logout" size={18} /></button>
+          </div>
+          <span className="ad-online">Сервер лагеря · на связи</span>
+        </div>
+      </aside>
+      <main className="ad-main">{children}</main>
+    </div>
   );
 }
 
@@ -106,6 +105,7 @@ function App() {
         <Route path="/pending" element={<Pending />} />
         <Route path="/guests" element={<Guests />} />
         <Route path="/sport" element={<SportAdmin />} />
+        <Route path="/rules" element={<Rules />} />
         <Route path="/journal" element={<Journal />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>

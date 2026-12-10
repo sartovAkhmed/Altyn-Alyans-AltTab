@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, qs, ru, CAMPS } from '../api.js';
-import { useApi, Loading, ErrorBox, Drawer, useToast, PageTitle, Icon } from '../ui.jsx';
+import { useApi, Loading, ErrorBox, Drawer, useToast, Icon } from '../ui.jsx';
+import { AdminPage, Btn, Callout, Panel, Pill, Segments } from '../admin.jsx';
 import { DateNav } from './Overview.jsx';
 import { Badge, Button, Input, Tabs, Tag } from '../ds/index.js';
 
@@ -11,29 +12,42 @@ const bedClass = (b, room) => {
   return b.shift === 'Ночная' ? 'night' : 'day';
 };
 
+const shortName = (n) => { const p = (n || '').split(/\s+/).filter(Boolean); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : n; };
+const roomShift = (r) => r.beds.find((b) => b.kind === 'employee')?.shift;
+
 export default function CampMap() {
   const [camp, setCamp] = useState(CAMPS[0]);
   const [date, setDate] = useState(null);
-  const [building, setBuilding] = useState('все');
+  const [building, setBuilding] = useState(null);
+  const [filter, setFilter] = useState('все');
   const [q, setQ] = useState('');
-  const [sel, setSel] = useState(null); // выбранная койка
+  const [sel, setSel] = useState(null); // выбранная кровать
   const [move, setMove] = useState(null); // режим «переселить на…»
   const { data, error, loading, reload } = useApi('/map' + qs({ camp, date }), []);
   const today = useApi('/today').data?.today;
 
   const buildings = useMemo(() => [...new Set((data?.rooms || []).map((r) => r.building))], [data]);
-  useEffect(() => setBuilding('все'), [camp]);
+  useEffect(() => { setBuilding(null); setFilter('все'); }, [camp]);
   const ql = q.trim().toLowerCase();
   const match = (b) => ql.length > 1 && ((b.name || '').toLowerCase().includes(ql) || (b.person || '').includes(ql) || b.id.toLowerCase().includes(ql));
 
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
-  const rooms = data.rooms.filter((r) => building === 'все' || r.building === building);
-  const floors = {};
-  for (const r of rooms) (floors[`${r.building} · ${r.floor} эт.`] ||= []).push(r);
+  const cur = buildings.includes(building) ? building : buildings[0];
   const all = data.rooms.flatMap((r) => r.beds.map((b) => ({ ...b, room: r })));
-  const free = all.filter((b) => !b.kind && b.room.status === 'работает').length;
   const found = ql.length > 1 ? all.filter(match) : [];
+  const inB = data.rooms.filter((r) => r.building === cur);
+  const ok = (r) => r.status === 'работает';
+  const pass = (r) => filter === 'все' || (filter === 'ремонт' ? !ok(r) : ok(r) && (
+    filter === 'места' ? r.beds.some((b) => !b.kind) : filter === 'день' ? roomShift(r) === 'Дневная' : roomShift(r) === 'Ночная'));
+  const rooms = inB.filter(pass);
+  const cnt = (list) => {
+    const beds = list.flatMap((r) => r.beds.map((b) => ({ b, r })));
+    const work = beds.filter((x) => ok(x.r));
+    return { total: beds.length, busy: beds.filter((x) => x.b.kind).length, free: work.filter((x) => !x.b.kind).length, repair: beds.length - work.length };
+  };
+  const c = cnt(inB);
+  const floors = [...new Set(rooms.map((r) => r.floor))].sort((x, y) => x - y);
 
   const onBed = (b, room) => {
     if (room.status !== 'работает' && !b.kind) return;
@@ -41,62 +55,85 @@ export default function CampMap() {
   };
 
   return (
-    <div className="stack l">
-      <PageTitle no="03" label={`Шахматка · ${ru(data.date)}`} title={`${camp}: свободно ${free} из ${all.filter((b) => b.room.status === 'работает').length}`}
-        lead="Кто живёт в какой комнате на выбранную дату. Нажмите на койку, чтобы увидеть жильца, переселить или оформить досрочный выезд."
-        side={<DateNav date={data.date} setDate={setDate} />} />
-      <div className="row wrap between">
-        <div className="row wrap">
-          <Tabs items={CAMPS} value={camp} onChange={setCamp} />
-          <Tabs variant="underline" items={[{ value: 'все', label: 'Все корпуса' }, ...buildings.map((b) => ({ value: b, label: 'Корпус ' + b }))]} value={building} onChange={setBuilding} />
-        </div>
-        <div style={{ width: 300 }}><Input placeholder="Поиск: ФИО, таб. №, койка" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+    <AdminPage title="Номерной фонд"
+      subtitle={`${camp} · корпус ${cur} · мест ${c.total}, занято ${c.busy}, свободно ${c.free}${c.repair ? `, на ремонте ${c.repair}` : ''} · ${ru(data.date)}`}
+      actions={<DateNav date={data.date} setDate={setDate} />}>
+      <div className="ad-bar">
+        <Segments items={CAMPS} value={camp} onChange={setCamp} />
+        <Segments items={buildings} value={cur} onChange={(v) => { setBuilding(v); setFilter('все'); }} />
+        <Segments items={[['все', 'Все'], ['места', 'Есть места'], ['день', 'Дневная'], ['ночь', 'Ночная'], ['ремонт', 'Ремонт']]} value={filter} onChange={setFilter} />
+        <input className="ad-input" style={{ width: 300, marginLeft: 'auto' }} placeholder="Поиск: ФИО, таб. №, кровать" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {found.length > 0 && (
-        <div className="row wrap body-sm" style={{ gap: 8 }}>
-          <span className="label-caps">Найдено</span> {found.slice(0, 12).map((b) => <Tag key={b.id} variant="dark" onClick={() => onBed(b, b.room)}>{b.name || 'свободно'} · {b.id}</Tag>)}
+        <div className="row wrap" style={{ gap: 8, marginBottom: 16 }}>
+          <span className="ad-label gray">Найдено</span>
+          {found.slice(0, 12).map((b) => <Pill key={b.id} tone="dark" filled style={{ cursor: 'pointer' }} onClick={() => { setBuilding(b.room.building); onBed(b, b.room); }}>{b.name || 'свободно'} · {b.id}</Pill>)}
         </div>
       )}
       {move && (
-        <div className="note row between wrap">
-          <span>Режим переселения: <b>{move.name}</b>. Нажмите на свободную койку на шахматке или выберите из подсказок.</span>
-          <Button variant="inverted" size="small" onClick={() => setMove(null)}>Отменить</Button>
+        <div className="ad-callouts">
+          <Callout tone="orange" icon="user" title={`Переселение: ${move.name}`} action={<Btn kind="dark" onClick={() => setMove(null)}>Отменить</Btn>}>
+            Нажмите на свободную кровать в плане корпуса или выберите из подсказок справа.
+          </Callout>
         </div>
       )}
-      <div className="legend">
-        <span><i style={{ background: 'var(--corp-yellow)' }} />дневная смена</span>
-        <span><i style={{ background: 'var(--corp-dark-gray)' }} />ночная смена</span>
-        <span><i style={{ background: 'var(--corp-orange)' }} />гость</span>
-        <span><i style={{ border: '1px dashed var(--corp-light-gray)' }} />свободно</span>
-        <span><i style={{ background: 'var(--corp-yellow-soft)' }} />женский этаж</span>
-        <span><i style={{ background: 'var(--corp-gray-300)' }} />ремонт</span>
-        <span><i style={{ background: 'var(--corp-dark-gray)', boxShadow: 'inset 0 0 0 4px var(--corp-dark-gray), inset 0 0 0 7px var(--corp-white)' }} />метка: заезд сегодня</span>
+      <div className="ad-legend">
+        <span><Icon name="sun" size={18} />дневная</span>
+        <span><Icon name="moon" size={18} />ночная</span>
+        <span><Icon name="luggage" size={18} />гость</span>
+        <span className="free"><Icon name="circle" size={18} />свободно</span>
+        <span><span className="ad-cross sm" />заезд сегодня</span>
       </div>
-      <div className="panel" style={{ opacity: loading ? 0.6 : 1 }}>
-        {Object.entries(floors).map(([label, list]) => (
-          <div className="floor" key={label}>
-            <div className="floor-label label-caps">{label}</div>
-            <div className="rooms">
-              {list.map((r) => (
-                <div key={r.id} className={'room' + (r.female ? ' female' : '') + (r.status !== 'работает' ? ' repair' : '') + (r.beds.some(match) ? ' hl' : '')}>
-                  <div className="room-head"><b>{r.id.split('-')[1]}</b><span>{r.places}-м{r.status !== 'работает' ? ' · ремонт' : ''}</span></div>
-                  <div className="beds">
-                    {r.beds.map((b) => (
-                      <button key={b.id} className={'bed ' + bedClass(b, r) + (sel?.id === b.id ? ' sel' : '')}
-                        title={`${b.id}${b.name ? ' — ' + b.name + (b.shift ? ', ' + b.shift.toLowerCase() : '') : ' — свободно'}`}
-                        onClick={() => onBed(b, r)}>
-                        {b.check_in === data.date && <span className="dot" />}
+      <div style={{ opacity: loading ? 0.6 : 1 }}>
+        {rooms.length === 0 && <Panel className="ad-muted">В этом корпусе нет комнат по выбранному фильтру.</Panel>}
+        {floors.map((f) => {
+          const list = rooms.filter((r) => r.floor === f);
+          const female = list.every((r) => r.female);
+          const fc = cnt(list);
+          const grid = (
+            <div className="ad-rooms">
+              {list.map((r) => {
+                const shift = roomShift(r);
+                return (
+                  <div key={r.id} className={'ad-room' + (ok(r) ? '' : ' repair') + (r.beds.some(match) ? ' hl' : '')}>
+                    <div className="ad-room__head">
+                      <b className="num">{r.id.split('-').slice(1).join('-') || r.id}</b>
+                      {shift && <Icon name={shift === 'Ночная' ? 'moon' : 'sun'} size={18} />}
+                      <span className="sp" />
+                      {ok(r) ? <small>{r.places} м.</small> : <Pill tone="avariya">Ремонт</Pill>}
+                    </div>
+                    {r.beds.map((b, i) => (
+                      <button key={b.id} className={'ad-bedline' + (!b.kind ? (ok(r) ? ' free' : ' closed') : '') + (sel?.id === b.id ? ' sel' : '')}
+                        title={`${b.id}${b.name ? ' — ' + b.name : ''}`} onClick={() => onBed(b, r)}>
+                        <span className="n num">{i + 1}</span>
+                        <Icon name={b.kind === 'guest' ? 'luggage' : b.kind ? (b.shift === 'Ночная' ? 'moon' : 'sun') : ok(r) ? 'circle' : 'x'} size={16} />
+                        <span className="t">{b.kind ? shortName(b.name) : ok(r) ? 'свободно' : 'закрыта'}</span>
+                        {b.check_in === data.date && b.kind && <span className="ad-cross sm orange" title="Заезд сегодня" />}
                       </button>
                     ))}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
-          </div>
-        ))}
+          );
+          const head = (
+            <div className={'ad-floor' + (female ? ' female' : '')}>
+              <span className="ad-label gray">{f} этаж{female ? ' · женский' : ''}</span>
+              <span className="ad-muted num" style={{ fontSize: 14, marginLeft: 14, whiteSpace: 'nowrap' }}>{list.length} комнат · занято {fc.busy} из {fc.total}</span>
+              <span className="ad-rule__line" /><span className="ad-cross" />
+            </div>
+          );
+          return female ? (
+            <div key={f} className="ad-female">
+              {head}
+              <p>Правило 4: сюда селятся все женщины лагеря — сотрудницы любых служб и гостьи. Мужчин на этаж не селим.</p>
+              {grid}
+            </div>
+          ) : <div key={f} style={{ marginBottom: 36 }}>{head}{grid}</div>;
+        })}
       </div>
       {sel && <BedPanel bed={sel} date={data.date} today={today} move={move} setMove={setMove} onClose={() => setSel(null)} onChanged={() => { setSel(null); setMove(null); reload(); }} />}
-    </div>
+    </AdminPage>
   );
 }
 

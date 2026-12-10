@@ -1,43 +1,35 @@
 import { useState } from 'react';
 import { api, qs, ru } from '../api.js';
-import { useApi, Loading, ErrorBox, useToast, PageTitle } from '../ui.jsx';
-import { Badge, Button, SectionTitle, Tabs, Tag } from '../ds/index.js';
+import { useApi, Loading, ErrorBox, useToast } from '../ui.jsx';
+import { AdminPage, Btn, Callout, Panel, Pill, Rule, Segments } from '../admin.jsx';
 
 export default function Pending() {
   const { data, error, reload } = useApi('/pending');
-  const rules = useApi('/rules').data;
   const [open, setOpen] = useState(null);
   if (error) return <ErrorBox error={error} />;
   if (!data) return <Loading />;
   return (
-    <div className="stack xl">
-      <PageTitle no="04" label="Ручное решение коменданта" title={`Очередь на расселение: ${data.length}`}
-        lead="Сюда попадают люди, для которых нет койки без нарушения правил. Система предлагает лучшие варианты и показывает, какое правило будет нарушено." />
-      {data.length === 0 && <div className="note norma">Все расселены автоматически, очередь пуста.</div>}
+    <AdminPage title="Без места"
+      subtitle={data.length ? `${data.length} чел. ждут решения коменданта. Наугад система не селит: показывает лучшие варианты и какое правило будет нарушено.` : 'Все расселены автоматически по правилам'}>
+      {data.length === 0 && <Callout tone="norma" icon="check" title="Очередь пуста">Каждый человек из загруженных списков получил кровать без нарушения правил.</Callout>}
       {data.map((p) => (
-        <div key={p.id} className="card line stack">
-          <div className="row between wrap">
-            <div className="stack s">
-              <div className="row wrap" style={{ gap: 8 }}><h3 className="card-title">{p.name}</h3><Tag variant={p.kind === 'guest' ? 'orange' : 'default'}>{p.kind === 'guest' ? 'гость' : 'сотрудник'}</Tag> {p.shift && <Tag variant={p.shift === 'Ночная' ? 'dark' : 'yellow'}>{p.shift}</Tag>}</div>
-              <div className="body-sm muted">{[p.person, p.dept, `${ru(p.check_in)} — ${ru(p.check_out)}`, p.camp || 'любой лагерь'].filter(Boolean).join(' · ')}</div>
+        <Panel key={p.id} style={{ marginBottom: 12 }}>
+          <div className="row between wrap start">
+            <div style={{ minWidth: 0 }}>
+              <div className="row wrap" style={{ gap: 8 }}>
+                <span style={{ fontSize: 22 }}>{p.name}</span>
+                <Pill tone={p.kind === 'guest' ? 'orange' : 'gray'}>{p.kind === 'guest' ? 'гость' : 'сотрудник'}</Pill>
+                {p.shift && <Pill tone="dark">{p.shift.toLowerCase()} смена</Pill>}
+              </div>
+              <div className="ad-muted" style={{ fontSize: 15, marginTop: 6 }}>{[p.person, p.dept, `${ru(p.check_in)} — ${ru(p.check_out)}`, p.camp || 'любой лагерь'].filter(Boolean).join(' · ')}</div>
+              <div style={{ color: 'var(--corp-avariya)', fontSize: 15, marginTop: 8 }}>{p.problem}</div>
             </div>
-            <Button size="small" variant={open === p.id ? 'outline' : 'primary'} onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Скрыть' : 'Подобрать койку'}</Button>
+            <Btn kind={open === p.id ? 'outline' : 'dark'} onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Скрыть' : 'Подобрать кровать'}</Btn>
           </div>
-          <div><Badge status="avariya">{p.problem}</Badge></div>
           {open === p.id && <Candidates p={p} onDone={reload} />}
-        </div>
+        </Panel>
       ))}
-      {rules && (
-        <div className="stack l">
-          <SectionTitle>Правила расселения</SectionTitle>
-          <div className="grid g2">
-            <div className="card line stack"><h3 className="card-title">Жёсткие правила · Приложение 2</h3><span className="caption">Нарушить можно только вручную, с записью в журнал</span><ul className="body-sm" style={{ paddingLeft: 18, margin: 0 }}>{rules.hard.map((r) => <li key={r} style={{ marginTop: 6 }}>{r}</li>)}</ul></div>
-            <div className="card line stack"><h3 className="card-title">Мягкие правила</h3><span className="caption">Приоритеты при выборе лучшей койки</span><ul className="body-sm" style={{ paddingLeft: 18, margin: 0 }}>{rules.soft.map((r) => <li key={r} style={{ marginTop: 6 }}>{r}</li>)}</ul></div>
-          </div>
-          {rules.fallback && <div className="note gray">{rules.fallback}</div>}
-        </div>
-      )}
-    </div>
+    </AdminPage>
   );
 }
 
@@ -46,24 +38,31 @@ function Candidates({ p, onDone }) {
   const [camp, setCamp] = useState(p.camp || '');
   const { data } = useApi('/candidates' + qs({ kind: p.kind, person: p.person, from: p.check_in, to: p.check_out, camp }));
   const place = async (bed, force) => {
-    if (force && !confirm('Эта койка нарушает правила расселения. Заселить всё равно? Действие попадёт в журнал.')) return;
+    if (force && !confirm('Эта кровать нарушает правила расселения. Заселить всё равно? Действие попадёт в журнал.')) return;
     try { await api(`/pending/${p.id}/place`, { method: 'POST', body: { bed, force } }); toast(`Заселён на ${bed}`); onDone(); }
     catch (e) { toast(e.message, 'error'); }
   };
   return (
-    <div className="stack">
-      <Tabs variant="underline" items={['', 'Пионерский лагерь', 'Лагерь 2700'].map((c) => ({ value: c, label: c || 'Оба лагеря' }))} value={camp} onChange={setCamp} />
+    <div style={{ marginTop: 24 }}>
+      <Rule>Куда можно</Rule>
+      <div className="ad-bar">
+        <Segments items={['', 'Пионерский лагерь', 'Лагерь 2700'].map((c) => [c, c || 'Оба лагеря'])} value={camp} onChange={setCamp} />
+      </div>
       {!data && <Loading />}
-      {data?.length === 0 && <div className="muted">Нет свободных коек на этот период.</div>}
-      {data?.map((c, i) => (
-        <div key={c.bed} className="row between" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-          <div>
-            <b className="num" style={{ fontWeight: 500 }}>{c.bed}</b> <span className="muted body-sm">{c.camp}</span>
-            <div className="caption" style={c.violations.length ? { color: 'var(--corp-avariya)' } : null}>{c.violations.length ? c.violations.join('; ') : c.why.join('; ') || 'без нарушений'}</div>
+      {data?.length === 0 && <div className="ad-muted">Нет свободных кроватей на этот период.</div>}
+      <div className="ad-list">
+        {data?.map((c, i) => (
+          <div key={c.bed} className="ad-list__row" style={{ alignItems: 'center' }}>
+            <div>
+              <b className="num" style={{ fontWeight: 500, fontSize: 16 }}>{c.bed}</b> <span className="ad-muted">{c.camp}</span>
+              <div style={{ fontSize: 13, color: c.violations.length ? 'var(--corp-avariya)' : 'var(--corp-gray)' }}>{c.violations.length ? c.violations.join('; ') : c.why.join('; ') || 'без нарушений'}</div>
+            </div>
+            <Btn small kind={i === 0 && !c.violations.length ? 'primary' : c.violations.length ? 'danger' : 'outline'} onClick={() => place(c.bed, c.violations.length > 0)}>
+              {c.violations.length ? 'По исключению' : 'Заселить'}
+            </Btn>
           </div>
-          <Button size="small" variant={i === 0 && !c.violations.length ? 'primary' : 'outline'} onClick={() => place(c.bed, c.violations.length > 0)}>Заселить</Button>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

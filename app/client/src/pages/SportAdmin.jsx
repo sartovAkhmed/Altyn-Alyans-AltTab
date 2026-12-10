@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { qs, ru, wd, short, addDays, CAMPS } from '../api.js';
-import { useApi, Loading, ErrorBox, Bar, PageTitle, Icon } from '../ui.jsx';
-import { Badge, Button, SectionTitle, Tabs } from '../ds/index.js';
+import { useApi, Loading, ErrorBox } from '../ui.jsx';
+import { AdminPage, Btn, Meter, Panel, Pill, Rule, Segments } from '../admin.jsx';
 
 export default function SportAdmin() {
   const [camp, setCamp] = useState(CAMPS[0]);
@@ -15,19 +15,15 @@ export default function SportAdmin() {
   const days = [...Array(7)].map((_, i) => addDays(start, i));
   const objects = [...new Set(data.sessions.map((s) => s.object))];
   return (
-    <div className="stack xl">
-      <PageTitle no="06" label="Задание 2 · Спортзал и секции" title="Загрузка занятий"
-        lead="Вахтовики записываются с телефона, инструктор отмечает посещение. Лимит мест проверяется на сервере в одной транзакции, поэтому превысить вместимость нельзя."
-        side={
-          <div className="row">
-            <Button variant="outline" size="small" aria-label="Предыдущая неделя" onClick={() => setFrom(addDays(start, -7))}><Icon name="left" size={18} /></Button>
-            <span className="nowrap num">{short(start)} — {short(addDays(start, 6))}</span>
-            <Button variant="outline" size="small" aria-label="Следующая неделя" onClick={() => setFrom(addDays(start, 7))}><Icon name="right" size={18} /></Button>
-          </div>
-        } />
-      <Tabs items={CAMPS} value={camp} onChange={setCamp} />
-      <div className="card line scroll">
-        <table className="table">
+    <AdminPage title="Спортзал и секции" subtitle="Запись с телефона, отметка посещений инструктором. Вместимость проверяется на сервере, превысить её нельзя."
+      actions={<>
+        <Btn kind="outline" small icon="left" aria-label="Предыдущая неделя" onClick={() => setFrom(addDays(start, -7))} />
+        <span className="num" style={{ fontSize: 16 }}>{short(start)} — {short(addDays(start, 6))}</span>
+        <Btn kind="outline" small icon="right" aria-label="Следующая неделя" onClick={() => setFrom(addDays(start, 7))} />
+      </>}>
+      <div className="ad-bar"><Segments items={CAMPS} value={camp} onChange={setCamp} /></div>
+      <Panel className="flat scroll">
+        <table className="table ad-grid">
           <thead><tr><th>Объект</th>{days.map((d) => <th key={d}>{wd(d)}, {short(d)}</th>)}</tr></thead>
           <tbody>
             {objects.map((o) => (
@@ -37,9 +33,9 @@ export default function SportAdmin() {
                   <td key={d} style={{ minWidth: 120 }}>
                     {data.sessions.filter((s) => s.object === o && s.date === d).map((s) => (
                       <div key={s.id} style={{ marginBottom: 12 }}>
-                        <div className="num body-sm">{s.start}–{s.end}</div>
-                        <Bar value={s.booked} max={s.capacity} kind={s.booked >= s.capacity ? 'full' : ''} />
-                        <div className="caption"><span className="num">{s.booked}/{s.capacity}</span></div>
+                        <div className="num" style={{ fontSize: 14, marginBottom: 6 }}>{s.start}–{s.end}</div>
+                        <Meter value={s.booked} max={s.capacity} />
+                        <div className="num" style={{ fontSize: 12, marginTop: 4, color: s.booked >= s.capacity ? 'var(--corp-avariya)' : 'var(--corp-gray)' }}>{s.booked} / {s.capacity}</div>
                       </div>
                     ))}
                   </td>
@@ -48,24 +44,24 @@ export default function SportAdmin() {
             ))}
           </tbody>
         </table>
-      </div>
+      </Panel>
       {stats && (
-        <div className="stack l">
-          <SectionTitle>Посещаемость за ±2 недели</SectionTitle>
-          <div className="grid g4">
-            {stats.map((s, i) => (
-              <div key={s.name + s.camp} className="aa-stat">
-                <div className="aa-stat__label">{s.camp}</div>
-                <h3 className="card-title">{s.name}</h3>
-                <div className="aa-stat__value">{s.booked}<span className="aa-stat__unit">записей</span></div>
-                <div className="aa-stat__caption">{s.sessions} занятий по {s.capacity} мест</div>
-                <div className="row wrap" style={{ gap: 6 }}><Badge status="norma">пришли {s.attended || 0}</Badge><Badge status="avariya">не пришли {s.missed || 0}</Badge></div>
-              </div>
+        <>
+          <div className="ad-gap" />
+          <Rule trailing={`данные на ${ru(t)}`}>Посещаемость за ±2 недели</Rule>
+          <div className="ad-kpis" style={{ '--n': 4 }}>
+            {stats.map((s) => (
+              <Panel key={s.name + s.camp} className="ad-kpi">
+                <div className="ad-label">{s.camp}</div>
+                <div style={{ fontSize: 18, fontWeight: 500, marginTop: 10 }}>{s.name}</div>
+                <div className="ad-kpi__v" style={{ fontSize: 44, marginTop: 14 }}>{s.booked}</div>
+                <div className="ad-kpi__note">записей · {s.sessions} занятий по {s.capacity} мест</div>
+                <div className="row wrap" style={{ gap: 6, marginTop: 12 }}><Pill tone="norma">пришли {s.attended || 0}</Pill><Pill tone="avariya">не пришли {s.missed || 0}</Pill></div>
+              </Panel>
             ))}
           </div>
-        </div>
+        </>
       )}
-      <p className="caption">Данные на {ru(t)}.</p>
-    </div>
+    </AdminPage>
   );
 }
